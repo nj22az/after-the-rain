@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="theme-color" content="#121316">
+  <title>After the Rain — Minato Shōten &amp; Coastal Village (Three.js)</title>
+  <meta name="description" content="Explore Minato Shōten, inspect 41 Japanese konbini items in 3D, check the Short Tea Delivery ledger with Thuận and Ruta, and walk out to the Back Lot, Rice Fields, R-WASH Laundry, and Ferry Quay.">
+  <link rel="stylesheet" href="./styles.css">
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "./vendor/three.module.js"
+    }
+  }
+  </script>
+</head>
+<body>
+  <canvas id="world-canvas" aria-label="After the Rain 3D Coastal Village"></canvas>
+
+  <!-- Loading Screen -->
+  <div id="boot-overlay" class="boot-overlay">
+    <div class="boot-card">
+      <div class="boot-eyebrow">JOHANSSON ANIMATION STUDIOS · WEB PREVIEW</div>
+      <h1 class="boot-title">After the Rain <span>みなと商店</span></h1>
+      <p class="boot-desc">Walkable Japanese coastal shop, back lot, rice fields, Ruta’s R-WASH laundry &amp; Minato ferry quay.</p>
+      <div class="boot-bar-track"><div id="boot-bar-fill" class="boot-bar-fill"></div></div>
+      <div id="boot-status" class="boot-status">Initializing Three.js WebGL 2…</div>
+    </div>
+  </div>
+
+  <!-- Safe-Area HUD Layer -->
+  <div id="hud-root" class="hud-root">
+    <!-- Floating World Badges (Thuận, Ruta, Guided Waypoint) -->
+    <div id="world-badges" class="world-badges" aria-hidden="true">
+      <div id="badge-thuan" class="world-pill" hidden><span class="dot dot-thuan"></span><span class="lbl">Thuận · Shop Owner</span></div>
+      <div id="badge-ruta" class="world-pill" hidden><span class="dot dot-ruta"></span><span class="lbl">Ruta · R-Wash</span></div>
+      <div id="badge-waypoint" class="world-pill world-pill-blue" hidden><span class="dot" id="badge-waypoint-dot"></span><span class="lbl" id="badge-waypoint-lbl"></span></div>
+    </div>
+
+    <!-- Top Floating Apple Toolbar -->
+    <header id="top-toolbar" class="top-toolbar">
+      <button id="btn-location" class="apple-pill pill-40 glass-pill" type="button" title="Open District Map (M)">
+        <span id="loc-dot" class="dot dot-amber"></span>
+        <strong class="jp-title">みなと商店</strong>
+        <span class="sep">·</span>
+        <span id="loc-zone" class="zone-text">Storefront Apron</span>
+      </button>
+
+      <nav class="toolbar-cluster" aria-label="Game controls">
+        <button id="btn-lead" class="apple-pill pill-40 glass-pill" type="button" title="Switch Perspective (1/2/3)">
+          <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4.5 20c1.5-3.8 4.4-5.5 7.5-5.5s6 1.7 7.5 5.5"/></svg>
+          <span id="lbl-lead">Visitor</span>
+        </button>
+        <button id="btn-bag" class="apple-pill pill-40 glass-pill" type="button" title="Shopping Bag &amp; Register MTR-421 (B)">
+          <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8h12l-1 12H7L6 8Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M9 8V6a3 3 0 0 1 6 0v2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+          <span id="lbl-bag">¥1,000</span>
+        </button>
+        <button id="btn-music" class="apple-pill pill-40 glass-pill" type="button" title="Music &amp; 3D Soundscape">
+          <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V6l10-2v12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/></svg>
+          <span id="lbl-music">Music</span>
+        </button>
+        <button id="btn-map" class="apple-pill pill-40 glass-pill" type="button" title="Minato District Map (M)">
+          <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><polygon points="15.8,8.2 13.5,13.5 8.2,15.8 10.5,10.5"/></svg>
+          <span id="lbl-map">Map</span>
+        </button>
+        <button id="btn-camera" class="apple-pill pill-circle-40 glass-pill" type="button" title="Pocket Camera (C)" aria-label="Pocket Camera">
+          <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l1.5-2h7L17 8h3a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2Z" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="14" r="3.5" fill="none" stroke="currentColor" stroke-width="2"/></svg>
+        </button>
+        <button id="btn-mood" class="apple-pill pill-circle-40 glass-pill" type="button" title="Toggle After Rain / Evening Lighting (T)" aria-label="Toggle Lighting">
+          <svg id="ic-sun" class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2.5M12 19.5V22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M2 12h2.5M19.5 12H22M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+          <svg id="ic-moon" class="ic" viewBox="0 0 24 24" aria-hidden="true" hidden><path d="M20.5 14.5A8.5 8.5 0 0 1 9.5 3.5a8.5 8.5 0 1 0 11 11Z"/></svg>
+        </button>
+        <button id="btn-help" class="apple-pill pill-circle-40 glass-pill" type="button" title="Controls &amp; Help (?)" aria-label="Controls Help">
+          <span class="help-glyph">?</span>
+        </button>
+      </nav>
+    </header>
+
+    <!-- Top-Center Apple Toast Pill -->
+    <div id="toast-pill" class="toast-pill" role="status" aria-live="polite"></div>
+
+    <!-- Center Apple visionOS Crosshair & Live 3D Object Identification -->
+    <div id="crosshair-layer" class="crosshair-layer">
+      <div id="reticle" class="vision-reticle"></div>
+      <div id="look-pill" class="look-pill">
+        <div id="look-title" class="look-title"></div>
+        <div id="look-sub" class="look-sub"></div>
+      </div>
+    </div>
+
+    <!-- Bottom-Left Minimalist Frosted Virtual Thumbstick -->
+    <div id="thumbstick" class="thumbstick" aria-label="Walk thumbstick">
+      <div id="thumbstick-knob" class="thumbstick-knob"></div>
+    </div>
+
+    <!-- Bottom-Center Contextual Apple Action Bar -->
+    <div id="action-bar" class="action-bar">
+      <button id="act-primary" class="apple-pill pill-44 blue-pill" type="button"></button>
+      <button id="act-secondary" class="apple-pill pill-44 glass-pill" type="button" hidden></button>
+      <button id="act-tertiary" class="apple-pill pill-44 glass-pill" type="button" hidden></button>
+    </div>
+
+    <!-- Bottom-Right Held-in-Hand Mini Card -->
+    <div id="held-card" class="held-card" hidden>
+      <div id="held-title" class="held-title">In Hand · 海鮮ヌードル</div>
+      <div class="held-actions">
+        <button id="btn-held-3d" class="apple-pill pill-34 tertiary-pill" type="button">3D</button>
+        <button id="btn-held-bag" class="apple-pill pill-34 blue-pill" type="button">Bag · ¥150</button>
+        <button id="btn-held-drop" class="apple-pill pill-34 tertiary-pill" type="button">Drop</button>
+      </div>
+    </div>
+
+    <!-- 3D Item 360° Touch Studio Overlay -->
+    <section id="studio-layer" class="studio-layer" hidden aria-label="3D Item Inspector">
+      <div class="studio-hint glass-pill">Drag to rotate 360° · Pinch or scroll to zoom</div>
+      <div class="studio-zoom-stack">
+        <button id="btn-zoom-in" class="apple-pill pill-34 glass-pill" type="button">Zoom +</button>
+        <button id="btn-zoom-out" class="apple-pill pill-34 glass-pill" type="button">Zoom −</button>
+        <button id="btn-zoom-reset" class="apple-pill pill-34 glass-pill" type="button">Reset</button>
+      </div>
+      <div class="studio-bottom-card">
+        <h2 id="studio-title" class="studio-title">Seafood Cup Noodles (海鮮ヌードル)</h2>
+        <div id="studio-sub" class="studio-sub">YUNAGI · ¥150</div>
+        <p id="studio-note" class="studio-note"></p>
+        <div class="studio-btn-row">
+          <button id="btn-studio-bag" class="apple-pill pill-40 blue-pill" type="button">Add to Bag · ¥150</button>
+          <button id="btn-studio-carry" class="apple-pill pill-40 tertiary-pill" type="button">Carry in Hand</button>
+          <span class="flex-spacer"></span>
+          <button id="btn-studio-close" class="apple-pill pill-40 tertiary-pill" type="button">Put Back</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- iPadOS Frosted Modal Sheet System -->
+    <div id="modal-scrim" class="modal-scrim" hidden></div>
+    <section id="modal-sheet" class="modal-sheet" hidden role="dialog" aria-modal="true" aria-labelledby="sheet-title">
+      <div class="sheet-grabber"></div>
+      <header class="sheet-header">
+        <div class="sheet-headings">
+          <h2 id="sheet-title" class="sheet-title"></h2>
+          <p id="sheet-subtitle" class="sheet-subtitle"></p>
+        </div>
+        <button id="btn-sheet-close" class="apple-pill pill-circle-34 tertiary-pill" type="button" aria-label="Close">
+          <svg class="ic-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
+        </button>
+      </header>
+      <div id="sheet-body" class="sheet-body"></div>
+    </section>
+
+    <!-- Companion Dialogue Floating Sheet -->
+    <section id="talk-sheet" class="talk-sheet" hidden role="dialog" aria-labelledby="talk-title">
+      <div class="talk-hdr">
+        <span id="talk-dot" class="dot"></span>
+        <h2 id="talk-title" class="talk-title">Thuận · Shop Owner</h2>
+      </div>
+      <p id="talk-body" class="talk-body"></p>
+      <div class="studio-btn-row">
+        <button id="btn-talk-playas" class="apple-pill pill-34 blue-pill" type="button">Play as Thuận</button>
+        <span class="flex-spacer"></span>
+        <button id="btn-talk-close" class="apple-pill pill-34 tertiary-pill" type="button">Done</button>
+      </div>
+    </section>
+
+    <!-- Apple Camera Viewfinder Overlay -->
+    <section id="camera-layer" class="camera-layer" hidden aria-label="Pocket Camera">
+      <div id="cam-tint" class="cam-tint"></div>
+      <div id="cam-grid" class="cam-grid">
+        <span class="gl-v1"></span><span class="gl-v2"></span>
+        <span class="gl-h1"></span><span class="gl-h2"></span>
+      </div>
+      <div id="cam-flash" class="cam-flash"></div>
+
+      <div class="cam-top-bar">
+        <div class="apple-pill pill-40 glass-pill cam-badge">
+          <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l1.5-2h7L17 8h3a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2Z" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="14" r="3.5" fill="none" stroke="currentColor" stroke-width="2"/></svg>
+          <span id="cam-badge-lbl">CAMERA · 35mm · Natural</span>
+        </div>
+        <div class="toolbar-cluster">
+          <button id="btn-cam-freeze" class="apple-pill pill-40 glass-pill" type="button">Freeze</button>
+          <button id="btn-cam-grid" class="apple-pill pill-40 glass-pill" type="button">Grid</button>
+          <button id="btn-cam-album" class="apple-pill pill-40 glass-pill" type="button">Photos (0)</button>
+          <button id="btn-cam-exit" class="apple-pill pill-circle-40 tertiary-pill" type="button" aria-label="Close Camera">
+            <svg class="ic-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
+          </button>
+        </div>
+      </div>
+
+      <button id="btn-cam-shutter" class="cam-shutter" type="button" aria-label="Take Photo">
+        <span class="cam-shutter-inner"></span>
+      </button>
+
+      <div id="cam-bottom-bar" class="cam-bottom-bar glass-pill">
+        <div class="cam-seg-group" id="cam-lenses">
+          <button type="button" data-lens="0" class="apple-pill pill-34 tertiary-pill">24mm</button>
+          <button type="button" data-lens="1" class="apple-pill pill-34 blue-pill">35mm</button>
+          <button type="button" data-lens="2" class="apple-pill pill-34 tertiary-pill">50mm</button>
+        </div>
+        <span class="cam-div"></span>
+        <div class="cam-seg-group" id="cam-looks">
+          <button type="button" data-look="0" class="apple-pill pill-34 blue-pill">Natural</button>
+          <button type="button" data-look="1" class="apple-pill pill-34 tertiary-pill">Sepia</button>
+          <button type="button" data-look="2" class="apple-pill pill-34 tertiary-pill">Mono</button>
+          <button type="button" data-look="3" class="apple-pill pill-34 tertiary-pill">Cyan</button>
+        </div>
+      </div>
+
+      <div id="cam-album-card" class="modal-sheet cam-album-card" hidden>
+        <div class="sheet-grabber"></div>
+        <header class="sheet-header">
+          <div class="sheet-headings">
+            <h2 id="album-hdr" class="sheet-title">Saved Photos</h2>
+            <p class="sheet-subtitle">Stored privately in your browser — download any shot as a PNG</p>
+          </div>
+          <button id="btn-album-close" class="apple-pill pill-circle-34 tertiary-pill" type="button" aria-label="Close Photos">
+            <svg class="ic-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
+          </button>
+        </header>
+        <div class="album-preview-wrap">
+          <img id="album-img" class="album-img" alt="Captured in-world photograph" hidden>
+          <div id="album-empty" class="album-empty">No photos taken yet. Close Photos and press the white shutter ring to capture a clean HUD-free shot.</div>
+        </div>
+        <div class="album-footer">
+          <div class="album-meta">
+            <div id="album-photo-title" class="look-title"></div>
+            <div id="album-photo-meta" class="look-sub"></div>
+          </div>
+          <a id="btn-album-download" class="apple-pill pill-34 blue-pill" download="after-the-rain-photo.png" hidden>Download PNG</a>
+          <button id="btn-album-prev" class="apple-pill pill-34 tertiary-pill" type="button">‹ Prev</button>
+          <button id="btn-album-next" class="apple-pill pill-34 tertiary-pill" type="button">Next ›</button>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <input id="local-audio-picker" type="file" accept="audio/*" hidden>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>
