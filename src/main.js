@@ -89,7 +89,12 @@ renderer.setSize(window.innerWidth, window.innerHeight, false);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.06;
-renderer.shadowMap.enabled = true;
+// iOS browsers use this low-cost path; allow equivalent A/B checks on other devices.
+const lightingOverride = new URLSearchParams(location.search).get('lighting');
+const iosWebKit = /iP(?:hone|ad|od)/.test(navigator.userAgent) ||
+  (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const safeLighting = lightingOverride === 'safe' || (lightingOverride !== 'original' && iosWebKit);
+renderer.shadowMap.enabled = !safeLighting;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
 const scene = new THREE.Scene();
@@ -122,6 +127,17 @@ camera.add(studioRimLight);
 // World Lighting Rig (coordinates bridged via (-wx, wy, wz))
 const hemiLight = new THREE.HemisphereLight(0xc4d4e0, 0x5c554e, 1.35);
 scene.add(hemiLight);
+
+// Independent diffuse floor for the roofed shop. Neither the sun shadow map nor
+// coastal weather can dim it. The entry and side boundaries fade rather than pop.
+const interiorFill = new THREE.AmbientLight(0xffebd8, 0);
+scene.add(interiorFill);
+function updateInteriorFill(x, z, evening) {
+  const edge = Math.min(x - 3.75, 12.35 - x, z - 4.77, 16.65 - z);
+  const t = Math.max(0, Math.min(1, edge / 1.10));
+  const strength = safeLighting ? (evening ? 1.05 : 1.20) : (evening ? 0.68 : 0.57);
+  interiorFill.intensity = lightingOverride === 'original' ? 0 : strength * t * t * (3 - 2 * t);
+}
 
 const sunLight = new THREE.DirectionalLight(0xf6f8fc, 2.05);
 sunLight.position.set(-18, 32, -16);
@@ -1674,6 +1690,7 @@ function syncCameraOverlay() {
 function capturePocketPhoto() {
   if(coastalVisit)coastalVisit.tick(dt,camera,duskMode);
   syncCoastWalk();
+  updateInteriorFill(playerPos.x, playerPos.z, duskMode);
   renderer.render(scene, camera);
 
   const w = canvas.width, h = canvas.height;
@@ -2179,6 +2196,7 @@ function animate(nowMs) {
   const fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
   sound.tick(playerPos.x, playerPos.y + currentEyeH, playerPos.z, fwd.x, fwd.y, fwd.z, moveMag > 0.05 && !isModalOpen() && !isInspecting3D(), anyCoolerOpen, dt);
 
+  updateInteriorFill(playerPos.x, playerPos.z, duskMode);
   renderer.render(scene, camera);
 
   // Expose telemetry hook for automated Playwright smoke & visual tests
