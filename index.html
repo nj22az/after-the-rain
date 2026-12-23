@@ -7,7 +7,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="theme-color" content="#121316">
   <title>After the Rain — Minato Shōten &amp; Coastal Village (Three.js)</title>
-  <meta name="description" content="Explore Minato Shōten, inspect 41 Japanese konbini items in 3D, check the Short Tea Delivery ledger with Thuận and Ruta, and walk out to the Back Lot, Rice Fields, R-WASH Laundry, and Ferry Quay.">
+  <meta name="description" content="Explore Minato Shōten, inspect 41 Japanese konbini items in 3D, check the Short Tea Delivery ledger with Sue and Elisabeth, and walk out to the Back Lot, Rice Fields, R-WASH Laundry, and Ferry Quay.">
   <link rel="stylesheet" href="./styles.css?v=20261223r03-coastal-stockroom">
   <script type="importmap">
   {
@@ -36,10 +36,10 @@
 
   <!-- Safe-Area HUD Layer -->
   <div id="hud-root" class="hud-root">
-    <!-- Floating World Badges (Thuận, Ruta, Guided Waypoint) -->
+    <!-- Floating World Badges (Sue, Elisabeth, Guided Waypoint) -->
     <div id="world-badges" class="world-badges" aria-hidden="true">
-      <div id="badge-thuan" class="world-pill" hidden><span class="dot dot-thuan"></span><span class="lbl">Thuận · Shop Owner</span></div>
-      <div id="badge-ruta" class="world-pill" hidden><span class="dot dot-ruta"></span><span class="lbl">Ruta · R-Wash</span></div>
+      <div id="badge-thuan" class="world-pill" hidden><span class="dot dot-thuan"></span><span class="lbl">Sue · Shop Owner</span></div>
+      <div id="badge-ruta" class="world-pill" hidden><span class="dot dot-ruta"></span><span class="lbl">Elisabeth · R-Wash</span></div>
       <div id="badge-waypoint" class="world-pill world-pill-blue" hidden><span class="dot" id="badge-waypoint-dot"></span><span class="lbl" id="badge-waypoint-lbl"></span></div>
     </div>
 
@@ -175,11 +175,11 @@
     <section id="talk-sheet" class="talk-sheet" hidden role="dialog" aria-labelledby="talk-title">
       <div class="talk-hdr">
         <span id="talk-dot" class="dot"></span>
-        <h2 id="talk-title" class="talk-title">Thuận · Shop Owner</h2>
+        <h2 id="talk-title" class="talk-title">Sue · Shop Owner</h2>
       </div>
       <p id="talk-body" class="talk-body"></p>
       <div class="studio-btn-row">
-        <button id="btn-talk-playas" class="apple-pill pill-34 blue-pill" type="button">Play as Thuận</button>
+        <button id="btn-talk-playas" class="apple-pill pill-34 blue-pill" type="button">Play as Sue</button>
         <span class="flex-spacer"></span>
         <button id="btn-talk-close" class="apple-pill pill-34 tertiary-pill" type="button">Done</button>
       </div>
@@ -257,6 +257,6 @@
   </div>
 
   <input id="local-audio-picker" type="file" accept="audio/*" hidden>
-  <script type="module" src="./src/main.js?v=20261223r03-coastal-stockroom"></script>
+  <script type="module" src="./src/main.js?v=20261223r04-public-names"></script>
 </body>
 </html>

@@ -1,12 +1,12 @@
 // After the Rain — Three.js Browser Edition (R68 Web Port)
-// Walkable Minato Shōten, Back Lot, Rear Rice Fields, Ruta's R-WASH Laundry & Minato Ferry Quay
+// Walkable Minato Shōten, Back Lot, Rear Rice Fields, Elisabeth's R-WASH Laundry & Minato Ferry Quay
 // Native Apple iOS / visionOS Frosted Glass HUD + 1,731-Object Crosshair + 41-Product 3D Studio
 
 import * as THREE from 'three';
 import { GLTFLoader } from '../vendor/GLTFLoader.js';
 import { MeshoptDecoder } from '../vendor/meshopt_decoder.mjs';
-import { LANDMARKS, ITEM_CATALOG, TOWN_PAPERS, HOTSPOTS } from './catalog.js?v=20261223r03-coastal-stockroom';
-import { WorldPhysics } from './physics.js?v=20261223r03-coastal-stockroom';
+import { LANDMARKS, ITEM_CATALOG, TOWN_PAPERS, HOTSPOTS } from './catalog.js?v=20261223r04-public-names';
+import { WorldPhysics } from './physics.js?v=20261223r04-public-names';
 import { ShopSoundscape } from './audio.js';
 import { WALK, attachCoastalVisit } from './coastal-visit.js?v=20261223r03-coastal-stockroom';
 import { fitReceivingStockroom } from './receiving-stockroom.js?v=20261223r03-coastal-stockroom';
@@ -22,7 +22,7 @@ try { seenQuayHint = localStorage.getItem(VISIT_HINT_KEY) === '1'; } catch (_) {
 // Persistent Game State
 // ============================================================================
 const state = {
-  leadMode: 0, // 0 = Visitor (1.55m), 1 = Thuận (1.36m), 2 = Ruta (1.55m)
+  leadMode: 0, // 0 = Visitor (1.55m), 1 = Sue (1.36m), 2 = Elisabeth (1.55m)
   yen: 1000,
   tillYen: 0,
   teaPriceYen: 130,
@@ -253,7 +253,7 @@ let pocketLensIdx = 1;
 let pocketLookIdx = 0;
 let selectedAlbumIdx = 0;
 
-// Companions (Thuận & Ruta)
+// Companions (Sue & Elisabeth)
 const companions = { thuan: null, ruta: null };
 
 function createCompanionState(key, name, role, dotHex, tagH, routePts, pauses, pace) {
@@ -272,13 +272,13 @@ function createCompanionState(key, name, role, dotHex, tagH, routePts, pauses, p
 }
 
 const thuanNpc = createCompanionState(
-  'thuan', 'Thuận', 'Shop Owner', '#F5C757', 1.56,
+  'thuan', 'Sue', 'Shop Owner', '#F5C757', 1.56,
   [[9.25, 6.33], [9.25, 7.65], [9.25, 8.6], [10.15, 8.6], [9.25, 8.6], [9.25, 10.1], [9.25, 8.6], [9.25, 7.65]],
   [8, 0, 6, 9, 0, 11, 0, 0],
   0.62
 );
 const rutaNpc = createCompanionState(
-  'ruta', 'Ruta', 'R-Wash', '#ED8F80', 1.75,
+  'ruta', 'Elisabeth', 'R-Wash', '#ED8F80', 1.75,
   [[8, 3.45], [8, 6.6], [7.4, 6.6], [7.4, 6.8], [7.31, 6.8], [7.31, 8.65], [7.31, 11.47], [7.31, 9.8], [7.31, 6.8], [7.4, 6.8], [7.4, 6.6], [8, 6.6]],
   [10, 0, 0, 0, 0, 7, 13, 6, 0, 0, 0, 0],
   0.68
@@ -460,7 +460,7 @@ async function bootWorld() {
         return null;
       });
     const [worldData,shopGltf]=await Promise.all([
-      fetch('./assets/data/world-data.json?v='+version).then(response=>{
+      fetch('./assets/data/world-data.json?v=20261223r04-public-names').then(response=>{
         if(!response.ok)throw new Error('World data '+response.status);
         return response.json();
       }).then(data=>{progress.world=1;report();return data;}),
@@ -577,13 +577,13 @@ function addToBasket(itemId, preWarmed = false, preSteeped = false) {
 function currentZoneLabel() {
   const { x, z } = playerPos;
   if (x <= -56.0) return 'Minato Ferry Quay';
-  if (x <= -31.8 && z >= -2.5) return 'Ruta’s R-WASH';
+  if (x <= -31.8 && z >= -2.5) return 'Elisabeth’s R-WASH';
   if (z >= 48.0) return 'Rear Rice Fields';
   if (z >= 17.05) return z >= 24.5 ? 'Rear Receiving Lane' : 'Shop Back Lot';
   if (x < 3.75 && z >= 0) return 'Side Delivery Alley';
   if (x > 16.0) return 'Shiosaki Machiya Street';
   if (z < 4.95) return z < 0 ? 'Main Street' : 'Storefront Apron';
-  if (z >= 12.95) return x >= 8.0 ? 'Thuận’s Office' : 'Stockroom';
+  if (z >= 12.95) return x >= 8.0 ? 'Sue’s Office' : 'Stockroom';
   if (x < 5.9) return 'West Chiller Aisle';
   if (x > 8.6 && z < 8.2) return 'Checkout Counter';
   return 'Sales Floor';
@@ -598,9 +598,9 @@ function cycleLeadMode(forceMode = null) {
   state.leadMode = forceMode !== null ? forceMode : (state.leadMode + 1) % 3;
   applyLeadVisibility();
   sound.playClick(1.04);
-  const msg = state.leadMode === 1 ? 'Playing as Thuận (146 cm · Shopkeeper)'
-            : state.leadMode === 2 ? 'Playing as Ruta (165 cm · R-Wash)'
-            : 'Visitor View (Both Thuận & Ruta active)';
+  const msg = state.leadMode === 1 ? 'Playing as Sue (146 cm · Shopkeeper)'
+            : state.leadMode === 2 ? 'Playing as Elisabeth (165 cm · R-Wash)'
+            : 'Visitor View (Both Sue & Elisabeth active)';
   showToast(msg);
   saveCheckpoint();
   syncToolbarUI();
@@ -773,7 +773,7 @@ function syncHudVisibility() {
 function syncToolbarUI() {
   $('#loc-zone').textContent = currentZoneLabel();
   const lead = state.leadMode;
-  $('#lbl-lead').textContent = lead === 1 ? 'Thuận' : (lead === 2 ? 'Ruta' : 'Visitor');
+  $('#lbl-lead').textContent = lead === 1 ? 'Sue' : (lead === 2 ? 'Elisabeth' : 'Visitor');
   $('#btn-lead').className = `apple-pill pill-40 ${lead !== 0 ? 'blue-pill' : 'glass-pill'}`;
 
   const bCount = basketItemCount();
@@ -901,7 +901,7 @@ function openCompanionTalk(npc) {
     } else if (state.unstockedTea > 0) {
       text = `“We counted 2 bottles of Cold Tea instead of 3 (${state.unstockedTea} unstocked). Swing open West Cooler 3 and load them onto the chilled tea shelf!”`;
     } else if (!state.officeCompared) {
-      text = '“Let’s compare Thuận’s shelf ticket note with my receiving count on the 仕入帳 desk ledger inside Thuận’s Office.”';
+      text = '“Let’s compare Sue’s shelf ticket note with my receiving count on the 仕入帳 desk ledger inside Sue’s Office.”';
     } else {
       text = '“Come visit R-WASH Coin Laundry down Main Street, and keep walking toward the harbour to reach the Ferry Waiting House and moored boat at the Quay!”';
     }
@@ -1028,8 +1028,8 @@ function renderActiveSheet() {
       '• W A S D or Arrow Keys — Walk through shop & coastal village (hold Shift outdoors for brisk pace)\n' +
       '• Drag Mouse (or double-click canvas for Pointer Lock) — Look around 360°\n' +
       '• Crosshair — Automatically identifies all 1,731 3D items, posters, clock, doors & landmarks\n' +
-      '• Click any 3D object (or press E / F) — Pick up in 3D, open cooler doors, or talk to Thuận & Ruta\n' +
-      '• M — District Map  ·  C — Pocket Camera  ·  1 / 2 / 3 — Switch Visitor / Thuận / Ruta',
+      '• Click any 3D object (or press E / F) — Pick up in 3D, open cooler doors, or talk to Sue & Elisabeth\n' +
+      '• M — District Map  ·  C — Pocket Camera  ·  1 / 2 / 3 — Switch Visitor / Sue / Elisabeth',
       [
         makePillBtn('Enable Pointer Lock Look', 'blue', () => {
           closeAllModals();
@@ -1227,12 +1227,12 @@ function renderActiveSheet() {
   if (sp.id === 'gondola_tickets') {
     const tBtns = [];
     if (state.leadMode !== 1) {
-      tBtns.push(makePillBtn('Switch to Thuận (146 cm)', 'blue', () => cycleLeadMode(1)));
+      tBtns.push(makePillBtn('Switch to Sue (146 cm)', 'blue', () => cycleLeadMode(1)));
     } else {
       tBtns.push(makePillBtn(state.ticketChecked ? '✓ Ticket Verified' : 'Verify Tea Ticket', state.ticketChecked ? 'green' : 'blue', () => {
         state.ticketChecked = true;
         if (state.receivingChecked) state.officeCompared = false;
-        showToast(`Thuận logged shelf ticket check (Cold Tea ¥${state.teaPriceYen})`);
+        showToast(`Sue logged shelf ticket check (Cold Tea ¥${state.teaPriceYen})`);
         saveCheckpoint();
         renderActiveSheet();
       }));
@@ -1242,8 +1242,8 @@ function renderActiveSheet() {
     body.appendChild(makeSectionCard(
       `SHOPKEEPER TICKET RAIL · Cold Tea ¥${state.teaPriceYen} · Senbei ¥${state.crackersPriceYen}`,
       state.ticketChecked
-        ? '✓ Thuận verified the Cold Tea shelf ticket & opening stock figure (logged for the office ledger).'
-        : 'Check the clip-in PVC price rail as Thuận to log the shelf ticket clue for the Short Tea Delivery mystery.',
+        ? '✓ Sue verified the Cold Tea shelf ticket & opening stock figure (logged for the office ledger).'
+        : 'Check the clip-in PVC price rail as Sue to log the shelf ticket clue for the Short Tea Delivery mystery.',
       tBtns
     ));
   } else if (sp.id === 'hp30_pot') {
@@ -1280,7 +1280,7 @@ function renderActiveSheet() {
     if (warmable) {
       rBtns.push(makePillBtn(`Warm ${warmable.item.name}`, 'green', () => {
         warmable.warmed = true;
-        showToast(`Thuận warmed your ${warmable.item.name} at the counter!`);
+        showToast(`Sue warmed your ${warmable.item.name} at the counter!`);
         renderActiveSheet();
       }));
     }
@@ -1346,7 +1346,7 @@ function renderActiveSheet() {
   } else if (sp.id === 'receiving') {
     if (!state.receivingChecked) {
       const btn = state.leadMode !== 2
-        ? makePillBtn('Switch to Ruta (165 cm)', 'blue', () => cycleLeadMode(2))
+        ? makePillBtn('Switch to Elisabeth (165 cm)', 'blue', () => cycleLeadMode(2))
         : makePillBtn('Count Carton Against Docket', 'blue', () => {
             state.receivingChecked = true;
             state.unstockedTea = 2;
@@ -1356,22 +1356,22 @@ function renderActiveSheet() {
           });
       body.appendChild(makeSectionCard(
         'SAKURA TRADING DELIVERY DOCKET (仕入伝票)',
-        'An unsealed kraft delivery carton sits beside the stockroom step-stool. Ruta counts the bottles against Sakura Trading’s morning paper docket.',
+        'An unsealed kraft delivery carton sits beside the stockroom step-stool. Elisabeth counts the bottles against Sakura Trading’s morning paper docket.',
         [btn]
       ));
     } else {
       body.appendChild(makeSectionCard(
-        '✓ DELIVERY COUNTED BY RUTA',
-        `Docket expected 3 bottles of Cold Green Tea, but only 2 were inside (1 bottle short!).\nUnstocked bottles in hand: ${state.unstockedTea} — load them into West Cooler 3, then compare notes in Thuận’s Office.`
+        '✓ DELIVERY COUNTED BY ELISABETH',
+        `Docket expected 3 bottles of Cold Green Tea, but only 2 were inside (1 bottle short!).\nUnstocked bottles in hand: ${state.unstockedTea} — load them into West Cooler 3, then compare notes in Sue’s Office.`
       ));
     }
   } else if (sp.id === 'office_desk') {
     body.appendChild(makeSectionCard(
-      'FRAMED PORTRAITS OF RUTA (“HORIZON” & “WHO, ME?”)',
-      'Two walnut glazed frames hang above the office desk: on the left, Ruta looking out toward the coastal horizon; on the right, Ruta turning back mid-laugh under the warm enamel pendant.'
+      'FRAMED PORTRAITS OF ELISABETH (“HORIZON” & “WHO, ME?”)',
+      'Two walnut glazed frames hang above the office desk: on the left, Elisabeth looking out toward the coastal horizon; on the right, Elisabeth turning back mid-laugh under the warm enamel pendant.'
     ));
-    const c1 = state.ticketChecked ? '✓  Thuận verified Cold Tea shelf ticket & stock rail' : '○  Thuận: Check Cold Tea shelf ticket rail (Central Gondola)';
-    const c2 = state.receivingChecked ? '✓  Ruta counted Receiving carton (Expected 3, Counted 2 — 1 short)' : '○  Ruta: Count delivery carton in Stockroom Receiving';
+    const c1 = state.ticketChecked ? '✓  Sue verified Cold Tea shelf ticket & stock rail' : '○  Sue: Check Cold Tea shelf ticket rail (Central Gondola)';
+    const c2 = state.receivingChecked ? '✓  Elisabeth counted Receiving carton (Expected 3, Counted 2 — 1 short)' : '○  Elisabeth: Count delivery carton in Stockroom Receiving';
     const c3 = state.officeCompared ? '✓  Both notes compared in the 仕入帳 Office Ledger' : '○  Compare both clues in the 仕入帳 Office Ledger';
     const lBtns = [];
     if (state.ticketChecked && state.receivingChecked && !state.officeCompared) {
@@ -1403,28 +1403,28 @@ function renderActiveSheet() {
   } else if (sp.id === 'quay_delivery_board') {
     const checked=state.quayDeliveryChecked;
     const note=state.officeCompared
-      ? 'The paper agrees with Thuận’s shop ledger: three bottles were expected; Ruta counted two. The missing bottle is still unaccounted for.'
+      ? 'The paper agrees with Sue’s shop ledger: three bottles were expected; Elisabeth counted two. The missing bottle is still unaccounted for.'
       : 'The boat unloaded three cases before the shower. The shop line says three tea bottles; compare that against the stockroom count when you are ready.';
     const buttons=checked?[]:state.leadMode!==1
-      ?[makePillBtn('Play as Thuận', 'blue', ()=>cycleLeadMode(1))]
-      :[makePillBtn('Log the delivery as Thuận','blue',()=>{
+      ?[makePillBtn('Play as Sue', 'blue', ()=>cycleLeadMode(1))]
+      :[makePillBtn('Log the delivery as Sue','blue',()=>{
         state.quayDeliveryChecked=true;saveCheckpoint();renderActiveSheet();
         if(coastWalkStep>=0&&WALK[coastWalkStep]?.trigger==='delivery')coastWalkStep++;
-        showToast('Thuận logged the freight-board note');
+        showToast('Sue logged the freight-board note');
       })];
     body.appendChild(makeSectionCard(checked?'✓ DELIVERY NOTE LOGGED':'MORNING FREIGHT · MINATO QUAY',note,buttons));
     if(checked&&coastWalkStep>=0&&WALK[coastWalkStep]?.trigger==='delivery')coastWalkStep++;
   } else if (sp.id === 'quay_workshop_board') {
     const checked=state.quayRepairChecked;
     const buttons=checked?[]:state.leadMode!==2
-      ?[makePillBtn('Play as Ruta', 'blue', ()=>cycleLeadMode(2))]
+      ?[makePillBtn('Play as Elisabeth', 'blue', ()=>cycleLeadMode(2))]
       :[makePillBtn('Leave R-WASH’s repair note','blue',()=>{
         state.quayRepairChecked=true;saveCheckpoint();renderActiveSheet();
         coastWalkStep=-1;$('#walk-active').hidden=true;
-        showToast('Ruta left the repair note. Harbour walk complete.',4200);
+        showToast('Elisabeth left the repair note. Harbour walk complete.',4200);
       })];
-    body.appendChild(makeSectionCard(checked?'✓ RUTA’S NOTE POSTED':'REPAIR BOARD · OUTSIDE THE WORKSHOP',
-      'The laundry’s timer is sticking after the rain. Ruta can leave a note for Chin and Tetsuo to check it on their next round.',buttons));
+    body.appendChild(makeSectionCard(checked?'✓ ELISABETH’S NOTE POSTED':'REPAIR BOARD · OUTSIDE THE WORKSHOP',
+      'The laundry’s timer is sticking after the rain. Elisabeth can leave a note for Chin and Tetsuo to check it on their next round.',buttons));
     if(checked&&coastWalkStep>=0&&WALK[coastWalkStep]?.trigger==='repair'){coastWalkStep=-1;$('#walk-active').hidden=true;}
   } else if (sp.id === 'backlot_crates') {
     body.appendChild(makeSectionCard(
@@ -1443,8 +1443,8 @@ function renderActiveSheet() {
     ));
   } else if (sp.id === 'rwash_front') {
     body.appendChild(makeSectionCard(
-      'RUTA’S R-WASH COIN LAUNDRY',
-      'Warm soapy steam drifts through the cedar joinery. Ruta keeps spare cartons of Suzukaze laundry powder here for ferry crews — keep walking toward the harbour to step onto the Minato Ferry Quay!'
+      'ELISABETH’S R-WASH COIN LAUNDRY',
+      'Warm soapy steam drifts through the cedar joinery. Elisabeth keeps spare cartons of Suzukaze laundry powder here for ferry crews — keep walking toward the harbour to step onto the Minato Ferry Quay!'
     ));
   }
 
@@ -1524,11 +1524,11 @@ function updateCrosshairAndActionBar() {
 
   if (lt.companionIndex === 1) {
     primaryActionFn = () => openCompanionTalk(thuanNpc);
-    btn1.textContent = 'Talk to Thuận';
+    btn1.textContent = 'Talk to Sue';
     btn2.hidden = true; btn3.hidden = true;
   } else if (lt.companionIndex === 2) {
     primaryActionFn = () => openCompanionTalk(rutaNpc);
-    btn1.textContent = 'Talk to Ruta';
+    btn1.textContent = 'Talk to Elisabeth';
     btn2.hidden = true; btn3.hidden = true;
   } else if (lt.isCoolerDoor && lt.coolerBay >= 0) {
     const b = lt.coolerBay;
@@ -2024,7 +2024,7 @@ function animate(nowMs) {
   const dt = Math.min(0.05, Math.max(0.001, (nowMs - lastFrameTime) * 0.001));
   lastFrameTime = nowMs;
 
-  // Smooth eye height transition (Thuận 1.36m vs Visitor/Ruta 1.55m)
+  // Smooth eye height transition (Sue 1.36m vs Visitor/Elisabeth 1.55m)
   const targetEye = state.leadMode === 1 ? 1.36 : 1.55;
   currentEyeH += (targetEye - currentEyeH) * Math.min(1, dt * 6);
 

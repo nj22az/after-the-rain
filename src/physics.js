@@ -1,7 +1,7 @@
 // Walkable Village & Shop Collision Physics + 1,731-Object Precision Crosshair Raycaster
 // Uses exact Unity-verified millimeter coordinates (wx, wy, wz), bridged to Three.js via (-wx, wy, wz).
 
-import { COOLER_SUBTITLES } from './catalog.js?v=20261223r03-coastal-stockroom';
+import { COOLER_SUBTITLES } from './catalog.js?v=20261223r04-public-names';
 
 export class WorldPhysics {
   constructor() {
@@ -172,14 +172,14 @@ export class WorldPhysics {
 
     this.companionTargets = [
       {
-        title: 'Thuận', subtitle: 'Shop Owner · Minato Shōten',
-        itemId: '', hotspotId: '', coolerBay: -1, actionLabel: 'Talk to Thuận',
+        title: 'Sue', subtitle: 'Shop Owner · Minato Shōten',
+        itemId: '', hotspotId: '', coolerBay: -1, actionLabel: 'Talk to Sue',
         cx: 9.25, cy: 0.90, cz: 6.33, ex: 0.27, ey: 0.75, ez: 0.27,
         vol: 0.22, isLiveClock: false, isCoolerDoor: false, isStorefrontDoor: false, companionIndex: 1,
       },
       {
-        title: 'Ruta', subtitle: 'R-WASH Coin Laundry',
-        itemId: '', hotspotId: '', coolerBay: -1, actionLabel: 'Talk to Ruta',
+        title: 'Elisabeth', subtitle: 'R-WASH Coin Laundry',
+        itemId: '', hotspotId: '', coolerBay: -1, actionLabel: 'Talk to Elisabeth',
         cx: 8.0, cy: 0.99, cz: 3.45, ex: 0.27, ey: 0.84, ez: 0.27,
         vol: 0.22, isLiveClock: false, isCoolerDoor: false, isStorefrontDoor: false, companionIndex: 2,
       },
