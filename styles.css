@@ -298,20 +298,21 @@ html, body {
 
 .look-pill {
   position: absolute;
-  top: calc(50% + 20px);
+  top: calc(50% + 22px);
   left: 50%;
   transform: translateX(-50%) translateY(4px);
-  padding: 7px 15px 8px;
-  border-radius: 14px;
-  background: rgba(24, 24, 28, 0.84);
+  padding: 8px 15px 9px;
+  border-radius: 15px;
+  background: rgba(22, 22, 26, 0.86);
   border: 1px solid rgba(255, 255, 255, 0.16);
-  backdrop-filter: blur(18px) saturate(180%);
-  -webkit-backdrop-filter: blur(18px) saturate(180%);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.36);
+  backdrop-filter: blur(20px) saturate(180%);
+  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.40);
   text-align: center;
   opacity: 0;
   transition: opacity 0.14s ease, transform 0.14s ease;
-  max-width: min(88vw, 420px);
+  max-width: min(86vw, 390px);
+  text-wrap: balance;
 }
 .look-pill.visible {
   opacity: 1;
@@ -390,7 +391,7 @@ html, body {
   pointer-events: auto;
   position: absolute;
   right: calc(var(--safe-r) + 16px);
-  bottom: calc(var(--safe-b) + 18px);
+  bottom: calc(var(--safe-b) + 74px);
   padding: 11px 14px 12px;
   border-radius: 20px;
   background: var(--sheet-bg);
@@ -828,25 +829,153 @@ html, body {
   flex: 1 1 180px;
 }
 
+@media (hover: hover) and (pointer: fine) {
+  body:not(.has-touch) .thumbstick {
+    display: none;
+  }
+}
+
 @media (max-width: 680px) {
+  .top-toolbar {
+    top: calc(var(--safe-t) + 8px);
+    left: calc(var(--safe-l) + 12px);
+    right: calc(var(--safe-r) + 12px);
+    gap: 7px;
+  }
+  #btn-location {
+    height: 36px;
+    padding: 0 13px;
+    font-size: 13.5px;
+    max-width: 100%;
+    overflow: hidden;
+  }
+  #btn-location .zone-text {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .toolbar-cluster {
+    width: 100%;
+    justify-content: flex-start;
+    gap: 4.5px;
+  }
+  .toolbar-cluster .pill-40 {
+    height: 34px;
+    padding: 0 10px;
+    font-size: 12.5px;
+    gap: 4px;
+  }
+  .toolbar-cluster .pill-circle-40 {
+    width: 34px;
+    height: 34px;
+    flex: 0 0 34px;
+  }
+  #lbl-music, #lbl-map {
+    display: none;
+  }
+  #btn-music, #btn-map {
+    width: 34px;
+    height: 34px;
+    padding: 0;
+    flex: 0 0 34px;
+  }
+  .toast-pill {
+    top: calc(var(--safe-t) + 88px);
+  }
+  .thumbstick {
+    width: 106px;
+    height: 106px;
+    left: calc(var(--safe-l) + 12px);
+    bottom: calc(var(--safe-b) + 14px);
+  }
+  .thumbstick-knob {
+    width: 42px;
+    height: 42px;
+    margin-left: -21px;
+    margin-top: -21px;
+  }
+  /* Dock contextual action pills cleanly to the right of the thumbstick — zero clipping or overlap! */
+  .action-bar {
+    left: calc(var(--safe-l) + 130px);
+    right: calc(var(--safe-r) + 12px);
+    bottom: calc(var(--safe-b) + 14px);
+    transform: translateY(6px);
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 6px;
+  }
+  .action-bar.visible {
+    transform: translateY(0);
+  }
+  .action-bar .apple-pill {
+    height: 38px;
+    padding: 0 13px;
+    font-size: 13.5px;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .held-card {
+    right: calc(var(--safe-r) + 12px);
+    bottom: calc(var(--safe-b) + 104px);
+  }
+  .studio-hint {
+    top: calc(var(--safe-t) + 88px);
+    max-width: calc(100vw - 24px);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-size: 12px;
+    padding: 0 14px;
+  }
+  .studio-zoom-stack {
+    top: 43%;
+    right: calc(var(--safe-r) + 12px);
+  }
+  .studio-zoom-stack .apple-pill {
+    min-width: 80px;
+    padding: 0 12px;
+  }
+  .studio-bottom-card {
+    width: calc(100vw - 24px);
+    padding: 14px 16px 16px;
+  }
+  .cam-top-bar {
+    top: calc(var(--safe-t) + 10px);
+    left: calc(var(--safe-l) + 12px);
+    right: calc(var(--safe-r) + 12px);
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .cam-top-bar .pill-40 {
+    height: 34px;
+    padding: 0 11px;
+    font-size: 12.5px;
+  }
+  .cam-top-bar .pill-circle-40 {
+    width: 34px;
+    height: 34px;
+    flex: 0 0 34px;
+  }
+  .cam-shutter {
+    width: 64px;
+    height: 64px;
+    right: calc(var(--safe-r) + 14px);
+  }
+  .cam-bottom-bar {
+    width: calc(100vw - 24px);
+    border-radius: 18px;
+    flex-wrap: wrap;
+    justify-content: center;
+    padding: 7px 10px;
+    gap: 6px;
+  }
+  .cam-div {
+    display: none;
+  }
   .map-split {
     grid-template-columns: 1fr;
   }
   .map-canvas-card canvas {
     max-width: 210px;
     margin: 0 auto;
-  }
-  .thumbstick {
-    width: 112px;
-    height: 112px;
-    left: calc(var(--safe-l) + 14px);
-    bottom: calc(var(--safe-b) + 14px);
-  }
-  #lbl-music, #lbl-map {
-    display: none;
-  }
-  #btn-music, #btn-map {
-    width: 40px;
-    padding: 0;
   }
 }

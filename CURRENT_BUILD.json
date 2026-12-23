@@ -1,8 +1,8 @@
 {
   "project": "AfterTheRain-Web",
-  "revision": "R01-Browser-Village",
-  "version": "0.8.1-web",
-  "engine": "Three.js WebGL 2 (ES Modules + Meshopt)",
+  "revision": "R02-ZeroZFight-Polish",
+  "version": "0.8.2-web",
+  "engine": "Three.js WebGL 2 (Lossless Float32 Meshopt + 2-Pass Coplanar De-Confliction)",
   "sourceDir": "/Volumes/Development/Projects/AfterTheRain/Web",
   "buildDir": "/Volumes/Development/Builds/AfterTheRain/Web/R01-Browser-Village",
   "githubRepo": "https://github.com/nj22az/after-the-rain",

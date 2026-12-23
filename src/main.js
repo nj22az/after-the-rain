@@ -82,9 +82,17 @@ const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x7fa3b8);
 scene.fog = new THREE.FogExp2(0x88a9bc, 0.0045);
 
-const camera = new THREE.PerspectiveCamera(67, window.innerWidth / Math.max(1, window.innerHeight), 0.045, 230);
+const camera = new THREE.PerspectiveCamera(67, window.innerWidth / Math.max(1, window.innerHeight), 0.11, 205);
 camera.rotation.order = 'YXZ';
 scene.add(camera);
+
+function syncCameraNearPlane() {
+  const wantNear = isInspecting3D() ? 0.045 : (heldHandClone && heldHandClone.visible ? 0.075 : 0.11);
+  if (Math.abs(camera.near - wantNear) > 1e-4) {
+    camera.near = wantNear;
+    camera.updateProjectionMatrix();
+  }
+}
 
 // Separate close-up lights attached to camera for 3D Item Studio & Carry-in-Hand
 const studioKeyLight = new THREE.PointLight(0xfff4e0, 1.35, 1.6, 1.2);
@@ -111,7 +119,8 @@ sunLight.shadow.camera.left = -36;
 sunLight.shadow.camera.right = 36;
 sunLight.shadow.camera.top = 36;
 sunLight.shadow.camera.bottom = -36;
-sunLight.shadow.bias = -0.0005;
+sunLight.shadow.bias = -0.00025;
+sunLight.shadow.normalBias = 0.022;
 sunLight.target.position.set(-8.0, 0.5, 10.0);
 scene.add(sunLight, sunLight.target);
 
@@ -168,14 +177,6 @@ function applyLightingMood(evening) {
   $('#ic-moon').hidden = !evening;
   $('#loc-dot').style.background = evening ? '#8CC0FF' : '#FFCC0A';
 }
-
-// Subtle 3D wireframe focus highlight box around targeted small products
-const focusBoxHelper = new THREE.LineSegments(
-  new THREE.EdgesGeometry(new THREE.BoxGeometry(1, 1, 1)),
-  new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.42, depthTest: true })
-);
-focusBoxHelper.visible = false;
-scene.add(focusBoxHelper);
 
 // ============================================================================
 // Core Simulation State
@@ -276,6 +277,8 @@ function setBootProgress(pct, msg) {
   if (st) st.textContent = msg;
 }
 
+const DECAL_MAT_RE = /print •|poster|portrait|m_lbl_|sakura_sakura|printedcuplid|-tag|retaining strip|h-detergent|h-dish|h-sponge|h-tissue|r52 flap|r52 division|r52 tape|r52 shine|r53 curry|r53 nori|r53 sheet|r53 saba|r53 tuna|r54 book|r54 pencil|r54 gum|r54 letter|minato r34 \||gummed paper|r50 \| washi|r50 \| mikan|stamped watermark/i;
+
 function configureMaterials(root, castShadow, receiveShadow) {
   root.traverse((o) => {
     if (!o.isMesh) return;
@@ -284,7 +287,12 @@ function configureMaterials(root, castShadow, receiveShadow) {
     const mats = Array.isArray(o.material) ? o.material : [o.material];
     for (const m of mats) {
       if (!m) continue;
-      if (m.map) m.map.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
+      if (m.map) m.map.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+      if (DECAL_MAT_RE.test(m.name || '')) {
+        m.polygonOffset = true;
+        m.polygonOffsetFactor = -1.5;
+        m.polygonOffsetUnits = -2.0;
+      }
     }
   });
 }
@@ -412,7 +420,7 @@ async function bootWorld() {
     const worldData = await (await fetch('./assets/data/world-data.json')).json();
     physics.initColliders(worldData.shopFixtureBoxesMm, worldData.lookTargets);
 
-    setBootProgress(24, 'Loading Minato Shōten 3D interior (17 MB meshopt)…');
+    setBootProgress(24, 'Loading Minato Shōten 3D interior…');
     const shopGltf = await new Promise((resolve, reject) => {
       loader.load(
         './assets/models/shop.glb',
@@ -668,6 +676,7 @@ function dropHeldItem(silent = false) {
 function syncHeldCard() {
   const card = $('#held-card');
   const def = ITEM_CATALOG[state.heldItemId];
+  syncCameraNearPlane();
   if (!def || isModalOpen() || isInspecting3D() || pocketCamOpen) {
     card.hidden = true;
     return;
@@ -1342,16 +1351,15 @@ function formatLookReadout(lt, dist) {
     sub = `${lt.subtitle}  ·  ${frontDoorsOpen ? 'Open' : 'Closed'}`;
   } else if (lt.itemId && ITEM_CATALOG[lt.itemId]) {
     const price = effectivePrice(lt.itemId);
-    sub = sub ? `${sub}  ·  ¥${price}` : `¥${price}`;
+    sub = sub ? `${sub}\u00A0·\u00A0¥${price}` : `¥${price}`;
   } else if (lt.companionIndex > 0) {
-    sub = `${sub}  ·  ${dist.toFixed(1)} m`;
+    sub = `${sub}\u00A0·\u00A0${dist.toFixed(1)}\u00A0m`;
   }
   return [lt.title, sub];
 }
 
 function updateCrosshairAndActionBar() {
   if (isModalOpen() || isInspecting3D() || pocketCamOpen) {
-    focusBoxHelper.visible = false;
     return;
   }
 
@@ -1373,7 +1381,6 @@ function updateCrosshairAndActionBar() {
     ret.classList.remove('focused');
     pill.classList.remove('visible');
     bar.classList.remove('visible');
-    focusBoxHelper.visible = false;
     return;
   }
 
@@ -1383,15 +1390,6 @@ function updateCrosshairAndActionBar() {
   $('#look-title').textContent = title;
   $('#look-sub').textContent = sub;
   pill.classList.add('visible');
-
-  // Show delicate 3D highlight box around targeted compact items/props (< 1.4m span)
-  if (Math.max(lt.ex, lt.ey, lt.ez) < 0.72 && lt.companionIndex < 0) {
-    focusBoxHelper.visible = true;
-    focusBoxHelper.position.set(-lt.cx, lt.cy, lt.cz);
-    focusBoxHelper.scale.set(lt.ex * 2.04, lt.ey * 2.04, lt.ez * 2.04);
-  } else {
-    focusBoxHelper.visible = false;
-  }
 
   const maxReach = ['rwash_front', 'aota_mirror', 'quay_vending', 'backlot_crates'].includes(lt.hotspotId) ? 5.8 : 3.9;
   if (dist > maxReach) {
@@ -1549,7 +1547,6 @@ function syncCameraOverlay() {
 }
 
 function capturePocketPhoto() {
-  focusBoxHelper.visible = false;
   renderer.render(scene, camera);
 
   const w = canvas.width, h = canvas.height;
@@ -1619,7 +1616,8 @@ window.addEventListener('keydown', (e) => {
 });
 window.addEventListener('keyup', (e) => keys.delete(e.code));
 
-// Virtual Thumbstick
+// Virtual Thumbstick (shown automatically on touch/mobile viewports; revealed on hybrid touch laptops on first touch)
+window.addEventListener('touchstart', () => document.body.classList.add('has-touch'), { once: true, passive: true });
 let stickVector = { x: 0, y: 0 };
 let stickPointerId = null;
 const stickEl = $('#thumbstick');
