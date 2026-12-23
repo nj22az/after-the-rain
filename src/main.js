@@ -417,13 +417,13 @@ async function bindCompanionModel(npc, url) {
 async function bootWorld() {
   try {
     setBootProgress(12, 'Loading world collision & 1,731 3D look targets…');
-    const worldData = await (await fetch('./assets/data/world-data.json')).json();
+    const worldData = await (await fetch('./assets/data/world-data.json?v=20261223r02')).json();
     physics.initColliders(worldData.shopFixtureBoxesMm, worldData.lookTargets);
 
     setBootProgress(24, 'Loading Minato Shōten 3D interior…');
     const shopGltf = await new Promise((resolve, reject) => {
       loader.load(
-        './assets/models/shop.glb',
+        './assets/models/shop.glb?v=20261223r02',
         resolve,
         (ev) => {
           if (ev.total > 0) {
@@ -460,7 +460,7 @@ async function bootWorld() {
     Promise.all([
       bindCompanionModel(thuanNpc, './assets/models/thuan.glb'),
       bindCompanionModel(rutaNpc, './assets/models/ruta.glb'),
-      loader.loadAsync('./assets/models/village.glb').then((vGltf) => {
+      loader.loadAsync('./assets/models/village.glb?v=20261223r02').then((vGltf) => {
         const vRoot = vGltf.scene;
         vRoot.position.set(0, 0, 0);
         vRoot.rotation.set(0, 0, 0);
