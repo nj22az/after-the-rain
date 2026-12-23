@@ -531,7 +531,10 @@ async function bootWorld() {
     },480);
     Promise.allSettled([
       bindCompanionModel(thuanNpc,'./assets/models/thuan.glb'),
-      bindCompanionModel(rutaNpc,'./assets/models/ruta.glb'),
+      bindCompanionModel(rutaNpc,'./assets/models/elisabeth-temple-r02.glb').catch(error=>{
+        console.warn('Using the previous Elisabeth model:',error);
+        return bindCompanionModel(rutaNpc,'./assets/models/ruta.glb');
+      }),
     ]).then(results=>{
       for(const result of results)if(result.status==='rejected')console.warn('Companion stream warning:',result.reason);
       window.atrReady=true;
