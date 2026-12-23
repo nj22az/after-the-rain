@@ -979,3 +979,23 @@ html, body {
     margin: 0 auto;
   }
 }
+
+/* First-visit controls: narrow-safe, dismissible, and separate from the crosshair. */
+.coast-button { position:absolute; z-index:101; top:calc(var(--safe-t) + 60px); left:calc(var(--safe-l) + 14px); }
+.coast-card { position:absolute; z-index:102; top:calc(var(--safe-t) + 112px); left:calc(var(--safe-l) + 14px); width:min(340px, calc(100vw - var(--safe-l) - var(--safe-r) - 28px)); padding:12px 14px; background:rgba(20,29,30,.94); border:1px solid rgba(255,235,202,.29); border-radius:14px; pointer-events:auto; box-shadow:0 12px 32px #0006; }
+.coast-card h2 { margin:0 0 4px; font-size:17px; }
+.coast-card p { margin:0 0 9px; font-size:13px; line-height:1.35; color:#f0e2d0; }
+.coast-actions { display:flex; gap:6px; flex-wrap:wrap; margin-top:5px; }
+.coast-ribbon { position:absolute; z-index:101; top:calc(var(--safe-t) + 112px); left:calc(var(--safe-l) + 14px); max-width:calc(100vw - var(--safe-l) - var(--safe-r) - 28px); display:flex; align-items:center; gap:8px; padding:3px 4px 3px 10px; border-radius:22px; background:#1a292be8; color:#f7ecdb; font-size:12px; }
+.coast-ribbon button { flex:none; width:44px; }
+#boot-retry { display:inline-block; margin-top:12px; color:#9ad5ff; }
+@media (max-width:680px) {
+  .coast-button { top:calc(var(--safe-t) + 102px); }
+  .coast-card,.coast-ribbon { top:calc(var(--safe-t) + 154px); }
+}
+@media (max-height:524px) and (orientation:landscape) {
+  .coast-card,.coast-ribbon { top:calc(var(--safe-t) + 108px); }
+}
+
+.boot-poster { display:block; width:100%; height:auto; max-height:190px; object-fit:cover; border-radius:12px; margin-bottom:13px; }
+@media (max-height:440px) { .boot-poster { display:none; } }

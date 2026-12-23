@@ -1,3 +1,5 @@
+export const RECEIVING_VIEW = Object.freeze({pos:[6.63,.151,14.18],yaw:-74.5,pitch:-2.7});
+
 // Catalog of 41 3D Inspectable Konbini Products, 8 Village Landmarks, 7 Town Paper Editions & 22 Hotspots
 
 export const LANDMARKS = [
@@ -9,6 +11,9 @@ export const LANDMARKS = [
   { id: 'rwash', name: 'Ruta’s R-WASH Coin Laundry', jp: 'R-WASH 洗濯店', desc: 'Ruta’s lime-and-timber laundry along Main Street toward the Quay.', pos: [-40.5, 0.17, -4.2], yaw: 2, col: '#ED8F80' },
   { id: 'port', name: 'Minato Ferry Quay & Waiting House', jp: '渡船待合所・港', desc: 'Ferry waiting shelter, faded vermilion soda machine, moored boat & harbour.', pos: [-76.5, 0.17, 11.5], yaw: -12, col: '#0A84FF' },
   { id: 'east_st', name: 'Shiosaki Machiya Streetfront', jp: '潮崎通り・茶房前', desc: 'Machiya tea & kakigōri shopfronts, hibiscus pots, and utility poles.', pos: [24.5, 0.17, -4.4], yaw: -72, col: '#BFA3F5' },
+  { id: 'warehouse', name: 'Harbour Warehouse', jp: '港倉庫', desc: 'Weathered corrugated freight shed; exterior only.', pos: [-70.0,0.17,20.0], yaw: 0, col: '#9BBEC9' },
+  { id: 'workshop', name: 'Dock Electrical & Repairs', jp: '船渠電修理', desc: 'Read Ruta’s repair board outside; interior not open.', pos: [-75.0,0.17,32.4], yaw: 0, col: '#E8BA76' },
+  { id: 'stockroom', name: 'Stockroom · Receiving rack', jp: '倉庫・荷受棚', desc: 'Stand in the receiving aisle facing the newly dressed stock rack.', pos: RECEIVING_VIEW.pos, yaw: RECEIVING_VIEW.yaw, pitch: RECEIVING_VIEW.pitch, col: '#C79264' },
 ];
 
 export const ITEM_CATALOG = {
@@ -101,6 +106,8 @@ export const TOWN_PAPERS = [
 ];
 
 export const HOTSPOTS = {
+  quay_delivery_board: { id:'quay_delivery_board', title:'Quay Delivery Board', sub:'Morning freight', verb:'Read Delivery Board', bay:-1 },
+  quay_workshop_board: { id:'quay_workshop_board', title:'Electrical Workshop Job Board', sub:'Chin & Tetsuo', verb:'Read Workshop Board', bay:-1 },
   front_door:      { id: 'front_door', title: 'Storefront Sliding Doors', sub: 'Entrance · Weathered glazing', verb: 'Slide Doors', bay: -1 },
   mikan_crate:     { id: 'mikan_crate', title: 'Early Island Mikan Crate', sub: 'Storefront Apron · Morning ferry', verb: 'Inspect Crate', bay: -1, items: [['mikan_bag', 'Morning Ferry']] },
   mag_rack:        { id: 'mag_rack', title: 'Wire Magazine & Town Paper Stand', sub: '7 Island Editions + Weekly Manga', verb: 'Read Town Paper', bay: -1 },

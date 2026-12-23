@@ -8,7 +8,7 @@
   <meta name="theme-color" content="#121316">
   <title>After the Rain — Minato Shōten &amp; Coastal Village (Three.js)</title>
   <meta name="description" content="Explore Minato Shōten, inspect 41 Japanese konbini items in 3D, check the Short Tea Delivery ledger with Thuận and Ruta, and walk out to the Back Lot, Rice Fields, R-WASH Laundry, and Ferry Quay.">
-  <link rel="stylesheet" href="./styles.css?v=20261223r02">
+  <link rel="stylesheet" href="./styles.css?v=20261223r03-coastal-stockroom">
   <script type="importmap">
   {
     "imports": {
@@ -23,11 +23,14 @@
   <!-- Loading Screen -->
   <div id="boot-overlay" class="boot-overlay">
     <div class="boot-card">
+      <img class="boot-poster" src="/animation-studio/after-the-rain.webp" alt="" width="1200" height="630">
       <div class="boot-eyebrow">JOHANSSON ANIMATION STUDIOS · WEB PREVIEW</div>
       <h1 class="boot-title">After the Rain <span>みなと商店</span></h1>
-      <p class="boot-desc">Walkable Japanese coastal shop, back lot, rice fields, Ruta’s R-WASH laundry &amp; Minato ferry quay.</p>
-      <div class="boot-bar-track"><div id="boot-bar-fill" class="boot-bar-fill"></div></div>
-      <div id="boot-status" class="boot-status">Initializing Three.js WebGL 2…</div>
+      <p class="boot-desc">Look into Minato Shōten, then follow the wet road past R-WASH to the working ferry quay.</p>
+      <div id="boot-progress" class="boot-bar-track" role="progressbar" aria-label="World loading" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div id="boot-bar-fill" class="boot-bar-fill"></div></div>
+      <div id="boot-status" class="boot-status">Connecting to Minato Shōten…</div>
+      <a id="boot-retry" href="./" hidden>Reload the demo</a>
+      <noscript>Turn on JavaScript to walk the village.</noscript>
     </div>
   </div>
 
@@ -78,6 +81,24 @@
         </button>
       </nav>
     </header>
+
+    <button id="btn-visit" class="apple-pill pill-44 glass-pill coast-button" type="button" aria-controls="coast-visit">Harbour walk</button>
+    <aside id="coast-visit" class="coast-card" aria-label="Optional harbour walk" hidden>
+      <h2>After the shower</h2>
+      <p>Start at the shop, pass R-WASH and read the morning delivery board at the quay. Stay and browse if you like.</p>
+      <div class="coast-actions">
+        <button id="visit-walk" class="apple-pill pill-44 blue-pill" type="button">Guide me</button>
+        <button id="visit-close" class="apple-pill pill-44 glass-pill" type="button">Explore freely</button>
+      </div>
+      <div id="visit-controls" class="coast-actions" hidden>
+        <button id="visit-weather" class="apple-pill pill-44 glass-pill" type="button" aria-label="Cycle weather">After rain</button>
+        <button id="visit-lightning" class="apple-pill pill-44 glass-pill" type="button" aria-pressed="false">Storm flashes off</button>
+      </div>
+    </aside>
+    <div id="walk-active" class="coast-ribbon" hidden>
+      <span id="walk-active-label"></span>
+      <button id="walk-cancel" class="apple-pill pill-44 glass-pill" type="button" aria-label="Stop harbour guidance">×</button>
+    </div>
 
     <!-- Top-Center Apple Toast Pill -->
     <div id="toast-pill" class="toast-pill" role="status" aria-live="polite"></div>
@@ -236,6 +257,6 @@
   </div>
 
   <input id="local-audio-picker" type="file" accept="audio/*" hidden>
-  <script type="module" src="./src/main.js?v=20261223r02"></script>
+  <script type="module" src="./src/main.js?v=20261223r03-coastal-stockroom"></script>
 </body>
 </html>

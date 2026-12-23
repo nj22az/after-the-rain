@@ -1,7 +1,7 @@
 // Walkable Village & Shop Collision Physics + 1,731-Object Precision Crosshair Raycaster
 // Uses exact Unity-verified millimeter coordinates (wx, wy, wz), bridged to Three.js via (-wx, wy, wz).
 
-import { COOLER_SUBTITLES } from './catalog.js';
+import { COOLER_SUBTITLES } from './catalog.js?v=20261223r03-coastal-stockroom';
 
 export class WorldPhysics {
   constructor() {

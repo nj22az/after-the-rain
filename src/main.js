@@ -5,13 +5,18 @@
 import * as THREE from 'three';
 import { GLTFLoader } from '../vendor/GLTFLoader.js';
 import { MeshoptDecoder } from '../vendor/meshopt_decoder.mjs';
-import { LANDMARKS, ITEM_CATALOG, TOWN_PAPERS, HOTSPOTS } from './catalog.js';
-import { WorldPhysics } from './physics.js';
+import { LANDMARKS, ITEM_CATALOG, TOWN_PAPERS, HOTSPOTS } from './catalog.js?v=20261223r03-coastal-stockroom';
+import { WorldPhysics } from './physics.js?v=20261223r03-coastal-stockroom';
 import { ShopSoundscape } from './audio.js';
+import { WALK, attachCoastalVisit } from './coastal-visit.js?v=20261223r03-coastal-stockroom';
+import { fitReceivingStockroom } from './receiving-stockroom.js?v=20261223r03-coastal-stockroom';
 
 const $ = (sel) => document.querySelector(sel);
 const SAVE_KEY = 'atr_web_r68_checkpoint_v1';
 const ALBUM_KEY = 'atr_web_r68_album_v1';
+const VISIT_HINT_KEY = 'atr_quay_walk_hint_v1';
+let seenQuayHint = false;
+try { seenQuayHint = localStorage.getItem(VISIT_HINT_KEY) === '1'; } catch (_) {}
 
 // ============================================================================
 // Persistent Game State
@@ -33,6 +38,8 @@ const state = {
   ambienceVol: 0.85,
   soundtrackOn: true,
   heldItemId: '',
+  quayDeliveryChecked: false,
+  quayRepairChecked: false,
 };
 
 try {
@@ -64,12 +71,19 @@ function saveAlbum() {
 // Three.js Scene, Renderer & Balanced Post-Rain / Evening Lighting
 // ============================================================================
 const canvas = $('#world-canvas');
-const renderer = new THREE.WebGLRenderer({
-  canvas,
-  antialias: true,
-  powerPreference: 'high-performance',
-  preserveDrawingBuffer: false,
-});
+function makeRenderer() {
+  try {
+    return new THREE.WebGLRenderer({
+      canvas, antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: false,
+    });
+  } catch (error) {
+    $('#boot-status').textContent = 'This browser could not start WebGL 2. Try Safari or Chrome with hardware acceleration.';
+    $('#boot-retry').hidden = false;
+    $('#hud-root').hidden = true;
+    throw error;
+  }
+}
+const renderer = makeRenderer();
 renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
 renderer.setSize(window.innerWidth, window.innerHeight, false);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -157,21 +171,25 @@ function applyLightingMood(evening) {
     chillerLight.intensity    = 1.4;
     officePendant.intensity   = 2.0;
     officeDeskLamp.intensity  = 1.3;
-    stockroomLight.intensity  = 1.7;
+    stockroomLight.color.setHex(receivingRevision?.applied ? 0xffe6c6 : 0xedf2e0);
+    stockroomLight.intensity  = receivingRevision?.applied ? 1.52 : 1.7;
+    stockroomLight.distance   = receivingRevision?.applied ? 4.5 : 5.5;
   } else {
     scene.background.setHex(0x19263a);
     scene.fog.color.setHex(0x1b293e);
     hemiLight.color.setHex(0x415678);
     hemiLight.groundColor.setHex(0x24211f);
-    hemiLight.intensity = 0.72;
+    hemiLight.intensity = 0.91;
     sunLight.color.setHex(0x8ea8e0);
-    sunLight.intensity = 0.48;
+    sunLight.intensity = 0.59;
     salesFrontLight.intensity = 3.4;
     salesRearLight.intensity  = 3.1;
     chillerLight.intensity    = 2.3;
     officePendant.intensity   = 2.9;
     officeDeskLamp.intensity  = 2.1;
-    stockroomLight.intensity  = 2.3;
+    stockroomLight.color.setHex(receivingRevision?.applied ? 0xffdcaf : 0xedf2e0);
+    stockroomLight.intensity  = receivingRevision?.applied ? 1.98 : 2.3;
+    stockroomLight.distance   = receivingRevision?.applied ? 4.5 : 5.5;
   }
   $('#ic-sun').hidden = evening;
   $('#ic-moon').hidden = !evening;
@@ -186,9 +204,10 @@ const sound = new ShopSoundscape();
 sound.ambienceVol = state.ambienceVol;
 sound.builtInMusicOn = state.soundtrackOn;
 
-const playerPos = { x: 8.0, y: 0.17, z: -1.05 };
-let yawDeg = 0;
-let pitchDeg = 0.5;
+// Stand on the south pavement, off the compass-axis, framing the shop sign and door.
+const playerPos = { x: 10.1, y: 0.17, z: -2.02 };
+let yawDeg = -17;
+let pitchDeg = 7.2;
 let currentEyeH = state.leadMode === 1 ? 1.36 : 1.55;
 
 const coolerPivots = [null, null, null, null, null, null];
@@ -211,6 +230,9 @@ let walkBobPhase = 0;
 
 const basket = []; // { item, qty, warmed, steeped }
 let guidedLandmarkIdx = -1;
+let coastalVisit = null;
+let coastWalkStep = -1;
+let receivingRevision = null;
 let currentLookHit = null; // { target, distance }
 
 // Modal / Overlay State
@@ -275,6 +297,8 @@ function setBootProgress(pct, msg) {
   const st = $('#boot-status');
   if (fill) fill.style.width = `${Math.max(5, Math.min(100, pct))}%`;
   if (st) st.textContent = msg;
+  const progress = $('#boot-progress');
+  if (progress) progress.setAttribute('aria-valuenow', String(pct));
 }
 
 const DECAL_MAT_RE = /print •|poster|portrait|m_lbl_|sakura_sakura|printedcuplid|-tag|retaining strip|h-detergent|h-dish|h-sponge|h-tissue|r52 flap|r52 division|r52 tape|r52 shine|r53 curry|r53 nori|r53 sheet|r53 saba|r53 tuna|r54 book|r54 pencil|r54 gum|r54 letter|minato r34 \||gummed paper|r50 \| washi|r50 \| mikan|stamped watermark/i;
@@ -416,64 +440,91 @@ async function bindCompanionModel(npc, url) {
 
 async function bootWorld() {
   try {
-    setBootProgress(12, 'Loading world collision & 1,731 3D look targets…');
-    const worldData = await (await fetch('./assets/data/world-data.json?v=20261223r02')).json();
-    physics.initColliders(worldData.shopFixtureBoxesMm, worldData.lookTargets);
-
-    setBootProgress(24, 'Loading Minato Shōten 3D interior…');
-    const shopGltf = await new Promise((resolve, reject) => {
-      loader.load(
-        './assets/models/shop.glb?v=20261223r02',
-        resolve,
-        (ev) => {
-          if (ev.total > 0) {
-            const pct = 24 + Math.round((ev.loaded / ev.total) * 54);
-            setBootProgress(pct, `Loading Minato Shōten 3D interior… ${Math.round((ev.loaded / ev.total) * 100)}%`);
-          }
-        },
-        reject
-      );
+    const version='20261223r02';
+    const progress={shop:0,village:0,world:0};
+    const report=()=>{
+      const count=Math.floor(7+78*(progress.shop*.72+progress.village*.26+progress.world*.02));
+      setBootProgress(count, 'Preparing the shop and waterfront… '+count+'%');
+    };
+    const loadCore=(key,url)=>new Promise((resolve,reject)=>{
+      loader.load(url,(gltf)=>{progress[key]=1;if(!bootFinished)report();resolve(gltf);},(ev)=>{
+        if(ev.lengthComputable && ev.total>0){progress[key]=Math.max(progress[key],Math.min(1,ev.loaded/ev.total));if(!bootFinished)report();}
+      },reject);
     });
-
-    const shopRoot = shopGltf.scene;
-    shopRoot.position.set(-3.8, 0.15, 5.0);
-    shopRoot.rotation.set(0, Math.PI, 0);
-    configureMaterials(shopRoot, true, true);
+    report();
+    let bootFinished=false;
+    const pendingVillage=loadCore('village','./assets/models/village.glb?v='+version).catch(err=>{
+        progress.village=1;
+        if(!bootFinished)report();
+        console.warn('Village unavailable:',err);
+        return null;
+      });
+    const [worldData,shopGltf]=await Promise.all([
+      fetch('./assets/data/world-data.json?v='+version).then(response=>{
+        if(!response.ok)throw new Error('World data '+response.status);
+        return response.json();
+      }).then(data=>{progress.world=1;report();return data;}),
+      loadCore('shop','./assets/models/shop.glb?v='+version),
+    ]);
+    physics.initColliders(worldData.shopFixtureBoxesMm,worldData.lookTargets);
+    const shopRoot=shopGltf.scene;
+    shopRoot.position.set(-3.8,0.15,5.0);
+    shopRoot.rotation.set(0,Math.PI,0);
+    configureMaterials(shopRoot,true,true);
     scene.add(shopRoot);
     rigShopInteractiveNodes(shopRoot);
-
-    if (state.heldItemId && ITEM_CATALOG[state.heldItemId]) {
-      equipItemInHand(state.heldItemId, true);
+    try { receivingRevision=fitReceivingStockroom(shopRoot); }
+    catch (err) { console.warn('Using original stockroom:', err); receivingRevision={applied:false,reason:'Stockroom setup failed'}; }
+    if(receivingRevision.applied)stockroomLight.position.set(-6.02,2.52,14.82);
+    let villageWait=null;
+    const villageGltf=await Promise.race([
+      pendingVillage,
+      new Promise(resolve=>{villageWait=setTimeout(()=>resolve(null),8500);}),
+    ]);
+    if(villageWait!==null)clearTimeout(villageWait);
+    function enableVillage(gltf, late=false) {
+      if(!gltf||coastalVisit)return;
+      configureMaterials(gltf.scene,true,true);
+      scene.add(gltf.scene);
+      try {
+        coastalVisit=attachCoastalVisit(scene,gltf.scene,physics,{sun:sunLight,hemi:hemiLight});
+        $('#visit-controls').hidden=false;
+        syncHudVisibility();
+        if(late)showToast('The coastal village is ready to explore');
+      } catch (error) {
+        console.warn('Using the original coastal village:',error);
+      }
     }
-
-    setBootProgress(86, 'Entering Minato Shōten…');
+    if(villageGltf)enableVillage(villageGltf);
+    else {
+      $('#btn-visit').hidden=true;
+      pendingVillage.then(gltf=>enableVillage(gltf,true));
+    }
+    if(state.heldItemId&&ITEM_CATALOG[state.heldItemId])equipItemInHand(state.heldItemId,true);
+    bootFinished=true;
+    setBootProgress(100,'Minato Shōten is ready · 100%');
     applyLightingMood(false);
     applyLeadVisibility();
     syncToolbarUI();
-
-    // Fade out boot screen right away so player can explore immediately while village & cast finish streaming!
-    const bootEl = $('#boot-overlay');
+    requestAnimationFrame(animate);
+    const bootEl=$('#boot-overlay');
     bootEl.classList.add('fade-out');
-    setTimeout(() => { bootEl.hidden = true; }, 480);
-
-    // Stream Realistic Thuận, Realistic Ruta & Coastal Village District right behind
-    Promise.all([
-      bindCompanionModel(thuanNpc, './assets/models/thuan.glb'),
-      bindCompanionModel(rutaNpc, './assets/models/ruta.glb'),
-      loader.loadAsync('./assets/models/village.glb?v=20261223r02').then((vGltf) => {
-        const vRoot = vGltf.scene;
-        vRoot.position.set(0, 0, 0);
-        vRoot.rotation.set(0, 0, 0);
-        configureMaterials(vRoot, true, true);
-        scene.add(vRoot);
-      }),
-    ]).then(() => {
-      window.atrReady = true;
-    }).catch((err) => console.warn('Background stream warning:', err));
+    setTimeout(()=>{
+      bootEl.hidden=true;
+      if(coastalVisit&&!seenQuayHint)showCoastVisit(true);
+    },480);
+    Promise.allSettled([
+      bindCompanionModel(thuanNpc,'./assets/models/thuan.glb'),
+      bindCompanionModel(rutaNpc,'./assets/models/ruta.glb'),
+    ]).then(results=>{
+      for(const result of results)if(result.status==='rejected')console.warn('Companion stream warning:',result.reason);
+      window.atrReady=true;
+    });
 
   } catch (err) {
     console.error(err);
-    setBootProgress(100, 'Load error — please refresh browser (' + (err?.message || err) + ')');
+    setBootProgress(100, 'Could not load the village. Check your connection and reload.');
+    $('#boot-retry').hidden=false;
   }
 }
 
@@ -564,7 +615,7 @@ function teleportToLandmark(idx) {
   playerPos.y = lm.pos[1];
   playerPos.z = lm.pos[2];
   yawDeg = lm.yaw;
-  pitchDeg = 1.5;
+  pitchDeg = lm.pitch ?? 1.5;
   guidedLandmarkIdx = -1;
   sound.playClick(1.05);
   showToast(`Arrived at ${lm.name} (${lm.jp})`);
@@ -709,6 +760,8 @@ function syncHudVisibility() {
   const modal = isModalOpen();
   const insp = isInspecting3D();
   $('#top-toolbar').hidden = pocketCamOpen;
+  $('#coast-visit').hidden = !coastVisitOpen || modal || insp || pocketCamOpen;
+  $('#btn-visit').hidden = !coastalVisit || modal || insp || pocketCamOpen;
   $('#crosshair-layer').hidden = modal || insp || pocketCamOpen;
   $('#thumbstick').hidden = modal || insp || pocketCamOpen;
   $('#action-bar').hidden = modal || insp || pocketCamOpen;
@@ -735,6 +788,52 @@ function syncToolbarUI() {
   $('#lbl-map').textContent = guidedLandmarkIdx >= 0 ? 'Map •' : 'Map';
   $('#btn-map').className = `apple-pill pill-40 ${mapActive ? 'blue-pill' : 'glass-pill'}`;
 }
+
+let coastVisitOpen=false;
+function showCoastVisit(open) {
+  if(open&&!coastalVisit)return;
+  coastVisitOpen=open;
+  if(open&&document.pointerLockElement)document.exitPointerLock();
+  syncHudVisibility();
+}
+function markCoastHint() {
+  seenQuayHint=true;
+  try { localStorage.setItem(VISIT_HINT_KEY,'1'); } catch (_) {}
+}
+function syncCoastWalk() {
+  if(coastWalkStep<0)return;
+  let stop=WALK[coastWalkStep];
+  let d=Math.hypot(playerPos.x-stop.x,playerPos.z-stop.z);
+  if(d<stop.r && !stop.trigger && coastWalkStep<WALK.length-1){
+    stop=WALK[++coastWalkStep];d=Math.hypot(playerPos.x-stop.x,playerPos.z-stop.z);
+  }
+  const want=Math.atan2(stop.x-playerPos.x,stop.z-playerPos.z)*180/Math.PI;
+  const delta=((want-yawDeg+540)%360)-180;
+  const dir=d<stop.r?'Here':Math.abs(delta)<26?'Ahead':delta<0?'Left':'Right';
+  const label=dir+' · '+stop.name+' · '+Math.round(d)+' m';
+  const hud=$('#walk-active-label');
+  if(hud.textContent!==label)hud.textContent=label;
+  $('#walk-active').hidden=isModalOpen()||isInspecting3D()||pocketCamOpen;
+}
+$('#btn-visit').onclick=()=>showCoastVisit(!coastVisitOpen);
+$('#visit-close').onclick=()=>{markCoastHint();showCoastVisit(false);};
+$('#visit-walk').onclick=()=>{
+  markCoastHint();
+  coastWalkStep=0;
+  syncCoastWalk();
+  showCoastVisit(false);
+  showToast('Follow the quay route at your own pace');
+};
+$('#walk-cancel').onclick=()=>{coastWalkStep=-1;$('#walk-active').hidden=true;};
+$('#visit-weather').onclick=()=>{
+  if(coastalVisit)$('#visit-weather').textContent=coastalVisit.nextWeather();
+};
+$('#visit-lightning').onclick=()=>{
+  if(!coastalVisit)return;
+  const on=coastalVisit.toggleLightning();
+  $('#visit-lightning').setAttribute('aria-pressed',String(on));
+  $('#visit-lightning').textContent=on?'Storm flashes on':'Storm flashes off';
+};
 
 function openSheet(kind, spotId = '') {
   if (document.pointerLockElement) document.exitPointerLock();
@@ -1301,6 +1400,32 @@ function renderActiveSheet() {
       }
     }
     body.appendChild(makeSectionCard('仕入帳 OFFICE STOCK LEDGER · SHORT TEA DELIVERY', `${c1}\n${c2}\n${c3}`, lBtns));
+  } else if (sp.id === 'quay_delivery_board') {
+    const checked=state.quayDeliveryChecked;
+    const note=state.officeCompared
+      ? 'The paper agrees with Thuận’s shop ledger: three bottles were expected; Ruta counted two. The missing bottle is still unaccounted for.'
+      : 'The boat unloaded three cases before the shower. The shop line says three tea bottles; compare that against the stockroom count when you are ready.';
+    const buttons=checked?[]:state.leadMode!==1
+      ?[makePillBtn('Play as Thuận', 'blue', ()=>cycleLeadMode(1))]
+      :[makePillBtn('Log the delivery as Thuận','blue',()=>{
+        state.quayDeliveryChecked=true;saveCheckpoint();renderActiveSheet();
+        if(coastWalkStep>=0&&WALK[coastWalkStep]?.trigger==='delivery')coastWalkStep++;
+        showToast('Thuận logged the freight-board note');
+      })];
+    body.appendChild(makeSectionCard(checked?'✓ DELIVERY NOTE LOGGED':'MORNING FREIGHT · MINATO QUAY',note,buttons));
+    if(checked&&coastWalkStep>=0&&WALK[coastWalkStep]?.trigger==='delivery')coastWalkStep++;
+  } else if (sp.id === 'quay_workshop_board') {
+    const checked=state.quayRepairChecked;
+    const buttons=checked?[]:state.leadMode!==2
+      ?[makePillBtn('Play as Ruta', 'blue', ()=>cycleLeadMode(2))]
+      :[makePillBtn('Leave R-WASH’s repair note','blue',()=>{
+        state.quayRepairChecked=true;saveCheckpoint();renderActiveSheet();
+        coastWalkStep=-1;$('#walk-active').hidden=true;
+        showToast('Ruta left the repair note. Harbour walk complete.',4200);
+      })];
+    body.appendChild(makeSectionCard(checked?'✓ RUTA’S NOTE POSTED':'REPAIR BOARD · OUTSIDE THE WORKSHOP',
+      'The laundry’s timer is sticking after the rain. Ruta can leave a note for Chin and Tetsuo to check it on their next round.',buttons));
+    if(checked&&coastWalkStep>=0&&WALK[coastWalkStep]?.trigger==='repair'){coastWalkStep=-1;$('#walk-active').hidden=true;}
   } else if (sp.id === 'backlot_crates') {
     body.appendChild(makeSectionCard(
       'BACK RECEIVING YARD & BOTTLE CRATES',
@@ -1547,6 +1672,8 @@ function syncCameraOverlay() {
 }
 
 function capturePocketPhoto() {
+  if(coastalVisit)coastalVisit.tick(dt,camera,duskMode);
+  syncCoastWalk();
   renderer.render(scene, camera);
 
   const w = canvas.width, h = canvas.height;
@@ -2067,6 +2194,9 @@ function animate(nowMs) {
     spot: activeSpotId || null,
     triangles: renderer.info.render.triangles,
     calls: renderer.info.render.calls,
+    coast: coastalVisit?.diagnostics(),
+    coastWalkStep,
+    receivingRevision,
   };
   window.atrDebug = {
     setPose: (x, y, z, yaw, pitch = 0) => { playerPos.x = x; playerPos.y = y; playerPos.z = z; yawDeg = yaw; pitchDeg = pitch; },
@@ -2079,4 +2209,3 @@ function animate(nowMs) {
 }
 
 bootWorld();
-requestAnimationFrame(animate);
