@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from '../vendor/GLTFLoader.js';
 import { MeshoptDecoder } from '../vendor/meshopt_decoder.mjs';
 import { LANDMARKS, ITEM_CATALOG, TOWN_PAPERS, HOTSPOTS } from './catalog.js?v=20261223r04-public-names';
+import { resetFootwork, matchWalkCadence, approachHeading, stepFootwork, applyFootworkMixer } from './footwork.mjs?v=20261224-footwork-r01';
 import { WorldPhysics } from './physics.js?v=20261223r04-public-names';
 import { ShopSoundscape } from './audio.js';
 import { WALK, attachCoastalVisit } from './coastal-visit.js?v=20261223r03-coastal-stockroom';
@@ -438,18 +439,19 @@ async function bindCompanionModel(npc, url) {
   root.position.set(-npc.pos.x, npc.pos.y, npc.pos.z);
   scene.add(root);
   npc.root = root;
+  matchWalkCadence(npc,url);
 
   if (gltf.animations && gltf.animations.length > 0) {
     const mixer = new THREE.AnimationMixer(model);
     const idleClip = gltf.animations.find((c) => /idle/i.test(c.name)) || gltf.animations[0];
-    const walkClip = gltf.animations.find((c) => /walk/i.test(c.name)) || gltf.animations[0];
+    const walkClip = gltf.animations.find((c) => /walk/i.test(c.name));
     npc.mixer = mixer;
     npc.idleAction = mixer.clipAction(idleClip);
-    npc.walkAction = mixer.clipAction(walkClip);
+    npc.walkAction = walkClip && walkClip!==idleClip ? mixer.clipAction(walkClip) : null;
     npc.idleAction.play();
-    npc.walkAction.play();
+    npc.walkAction?.play();
     npc.idleAction.setEffectiveWeight(1);
-    npc.walkAction.setEffectiveWeight(0);
+    npc.walkAction?.setEffectiveWeight(0);
   }
   applyLeadVisibility();
 }
@@ -1967,25 +1969,28 @@ window.addEventListener('resize', () => {
 // ============================================================================
 function tickCompanion(npc, dt) {
   if (!npc.root || !npc.root.visible) return;
-  const target = npc.route[npc.nextIdx];
-  const dx = target[0] - npc.pos.x;
-  const dz = target[1] - npc.pos.z;
-  const distSq = dx * dx + dz * dz;
+  let target = npc.route[npc.nextIdx];
+  let dx = target[0] - npc.pos.x;
+  let dz = target[1] - npc.pos.z;
+  let distSq = dx * dx + dz * dz;
 
+  let distance=0;
   let walking = npc.remaining <= 0 && activeTalkNpc !== npc;
   if (!walking && activeTalkNpc !== npc) npc.remaining = Math.max(0, npc.remaining - dt);
 
-  if (walking && distSq < 0.0004) {
+  if (walking && distSq <= 0.0004001) {
     npc.remaining = npc.pauses[npc.nextIdx];
+    if (npc.remaining > 0) resetFootwork(npc);
     npc.nextIdx = (npc.nextIdx + 1) % npc.route.length;
-    walking = false;
+    walking = npc.remaining <= 0;
+    target=npc.route[npc.nextIdx];dx=target[0]-npc.pos.x;dz=target[1]-npc.pos.z;distSq=dx*dx+dz*dz;
   }
 
   if (activeTalkNpc === npc) {
     const tx = playerPos.x - npc.pos.x;
     const tz = playerPos.z - npc.pos.z;
     if (tx * tx + tz * tz > 0.01) {
-      npc.yawRad = Math.atan2(-tx, tz); // Three.js (+Z south, -X east)
+      npc.yawRad = approachHeading(npc.yawRad,Math.atan2(-tx,tz),dt,3.8); // Three.js (+Z south, -X east)
     }
   } else if (walking && distSq > 0) {
     const dist = Math.sqrt(distSq);
@@ -1995,24 +2000,20 @@ function tickCompanion(npc, dt) {
     if (!frontDoorsOpen && ((npc.pos.z < 4.75 && target[1] > 4.95) || (npc.pos.z > 4.95 && target[1] < 4.75))) walking = false;
 
     if (walking) {
-      const step = Math.min(dist, npc.pace * dt);
+      const step=stepFootwork(npc,dt,dx,dz,dist);
+      distance=step;
       npc.pos.x += ux * step;
       npc.pos.z += uz * step;
       const outside = Math.max(4.9655 - npc.pos.z, npc.pos.z - 5.1945);
       npc.pos.y = 0.15 + 0.038 * Math.max(0, Math.min(1, 1 - outside / 0.12));
-      npc.yawRad = Math.atan2(-ux, uz);
     }
   }
 
   npc.root.position.set(-npc.pos.x, npc.pos.y, npc.pos.z);
   npc.root.rotation.y = npc.yawRad;
 
-  npc.walkWeight += ((walking ? 1 : 0) - npc.walkWeight) * Math.min(1, dt * 6);
-  if (npc.mixer) {
-    if (npc.idleAction) npc.idleAction.setEffectiveWeight(1 - npc.walkWeight);
-    if (npc.walkAction) npc.walkAction.setEffectiveWeight(npc.walkWeight);
-    npc.mixer.update(dt);
-  }
+  if(!walking)resetFootwork(npc);
+  applyFootworkMixer(npc,dt,distance,walking);
 }
 
 function projectWorldBadge(elNode, wx, wy, wz, maxDist = 9.2, checkWall = true) {
