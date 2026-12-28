@@ -1,11 +1,11 @@
 {
-  "project": "AfterTheRain-Web",
-  "revision": "R02-ZeroZFight-Polish",
-  "version": "0.8.2-web",
-  "engine": "Three.js WebGL 2 (Lossless Float32 Meshopt + 2-Pass Coplanar De-Confliction)",
-  "sourceDir": "/Volumes/Development/Projects/AfterTheRain/Web",
-  "buildDir": "/Volumes/Development/Builds/AfterTheRain/Web/R01-Browser-Village",
-  "githubRepo": "https://github.com/nj22az/after-the-rain",
-  "liveUrl": "https://nj22az.github.io/after-the-rain/",
-  "verifiedDate": "2026-12-23"
+  "name": "After the Rain — Coastal Island",
+  "engine": "Unity 6000.7.1f1 WebGL 2 (URP 17.7.0 Forward)",
+  "sourceRevision": "Unity-Coastal-Island-R01 Pass 11B",
+  "builtAt": "2026-12-28T23:37:00+01:00",
+  "dataBytes": 172651610,
+  "dataChunks": 4,
+  "archivedThreeJsBranch": "archive/threejs-demo",
+  "archivedThreeJsTag": "v1-threejs-demo-retired",
+  "liveUrl": "https://nj22az.github.io/after-the-rain/"
 }

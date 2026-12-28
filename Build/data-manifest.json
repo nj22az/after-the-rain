@@ -1,0 +1,22 @@
+{
+  "totalBytes": 172651610,
+  "mimeType": "application/octet-stream",
+  "chunks": [
+    {
+      "name": "webgl-build.data.part00",
+      "bytes": 47185920
+    },
+    {
+      "name": "webgl-build.data.part01",
+      "bytes": 47185920
+    },
+    {
+      "name": "webgl-build.data.part02",
+      "bytes": 47185920
+    },
+    {
+      "name": "webgl-build.data.part03",
+      "bytes": 31093850
+    }
+  ]
+}

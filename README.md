@@ -1,30 +1,41 @@
-# After the Rain — Three.js Browser Edition
+# After the Rain — Coastal Island (Unity 6 WebGL)
 
-Walkable Three.js WebGL 2 port of **After the Rain** (`Minato Shōten` & coastal village district), playable in desktop browsers and mobile Safari on iPhone and iPad.
+Playable **Unity 6 (`6000.7.1f1`, URP `17.7.0` Forward WebGL 2)** browser edition of **After the Rain** (`Minato Shōten`, `R-WASH`, `Minato Fisheries Co-op`, `Arrival Boat Quay / Berth 01`, `Doraemon Empty Lot / 空き地`, glowing Japanese vending machines, and animated **Thuan r08** & **Ruta (Outfit 09)** with 6 real Limehouse acted Mecanim clips and 104 ARKit facial blendshapes).
 
 - **Live Demo:** [https://nj22az.github.io/after-the-rain/](https://nj22az.github.io/after-the-rain/)
-- **Studio Page:** [https://nj22az.github.io/animation-studio/](https://nj22az.github.io/animation-studio/)
+- **Retired Three.js Demo (Archived):** [branch `archive/threejs-demo`](https://github.com/nj22az/after-the-rain/tree/archive/threejs-demo) · [tag `v1-threejs-demo-retired`](https://github.com/nj22az/after-the-rain/releases/tag/v1-threejs-demo-retired)
 
-## Features
+## Controls
 
-- **Apple iOS / visionOS Frosted Glass HUD:** True optical glass capsules (`backdrop-filter: blur(22px)`), `22px`-radius modal sheets, `#2C2C2E` inset-grouped product cards, and responsive desktop + touch layout.
-- **Precision `1,731`-Object Crosshair Identification:** Dynamically identifies every individual placed 3D product (`1,651` SKUs across shelves, tables, and inside open coolers), all 15 posters and window cards, the live-ticking Showa railway wall clock, Elisabeth’s framed office portraits, Register MTR-421, Hoshimaru HP-30 hot-water pot, hinged Cooler Doors `1–6`, sliding Storefront Doors, walking Sue & Elisabeth, and outdoor village landmarks.
-- **3D Item `360°` Studio & Carry-in-Hand:** Lift any of the 41 multi-material products in front of the camera to rotate `360°`, pinch/scroll zoom, add to bag, or carry in hand while walking.
-- **Full Walkable Coastal Village Loop:** Step from Minato Shōten through the Side Delivery Alley to the Back Lot & Bottle Crates, down the 4.2 m lane to the Rear Rice Fields (`←青田`), or along Main Street past Elisabeth’s `R-WASH` Coin Laundry to the Minato Ferry Quay (`渡船待合所`).
-- **3D Spatial WebAudio & Music:** HRTF spatialized chiller hum, live quartz clock second-hand tick, entrance bell chime, harbour water, cicadas, surface footsteps, built-in Fender Rhodes & vibraphone soundtrack, and local audio track player.
-- **In-World Pocket Camera:** `24 / 35 / 50mm` lenses, `Natural / Sepia / Mono B&W / Cyanotype` film looks, `3×3` grid, local browser album, and 1-tap PNG download.
+| Key | Action |
+|---|---|
+| `WASD` / Arrows | Walk (`Shift` to jog) |
+| Click / Right Mouse | Look around (`Esc` unlocks cursor) |
+| `E` | Interact — talk to **Thuan** / **Ruta**, buy drinks, sit on Empty Lot bench |
+| `L` | Toggle **Overcast After-Rain ↔ Golden Coastal Dusk** |
+| `R` | Toggle coastal rain drizzle & mist |
+| `1`–`6` | Quick warp (`Minato Shōten`, `Main Street`, `R-WASH`, `Fisheries Co-op`, `Boat Quay`, `Empty Lot`) |
+| `H` | Show / hide in-game HUD |
+
+## Build Layout (GitHub Pages Compatible)
+
+- `Build/webgl-build.loader.js` (`48 KB`)
+- `Build/webgl-build.framework.js.unityweb` (`75 KB`)
+- `Build/webgl-build.wasm.unityweb` (`9.4 MB`)
+- `Build/webgl-build.data.part00..03` + `Build/data-manifest.json` (`164.65 MB` gzipped Unity data split into ≤ 45 MB chunks for GitHub's 100 MB per-file limit, reassembled into a Blob URL in the browser)
+- `gallery/*.jpg` — 9 compressed `1280×720` Pass 11B reference stills (`1.35 MB` total)
 
 ## Local Run
 
-Serve from any static HTTP server (ES modules + `fetch` require HTTP, not `file://`):
+Serve from any static HTTP server:
 
 ```sh
-python3 -m http.server 8890
+python3 -m http.server 8892
 ```
 
-Then open `http://127.0.0.1:8890/`.
+Then open `http://127.0.0.1:8892/`.
 
-## Credits & Third-Party Licences
+## Licences
 
 - © Nils Johansson / Johansson Animation Studios. Game art, characters, and story all rights reserved.
-- `three.js` (MIT) and `meshoptimizer` decoder (MIT) vendored in `vendor/` with their licence texts.
+- `ICT-FaceKit-LICENSE.txt` included for facial blendshape rig attribution.
