@@ -50,7 +50,10 @@
     <div id="error-banner" class="glass-panel hidden" role="alert">
       <strong>WebGL Notice</strong>
       <p id="error-message"></p>
-      <button id="error-dismiss" class="glass-btn subtle" type="button">Dismiss</button>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <button id="error-reload" class="glass-btn" type="button">Reload Fresh</button>
+        <button id="error-dismiss" class="glass-btn subtle" type="button">Dismiss</button>
+      </div>
     </div>
 
     <!-- Floating Apple-glass top-left badge -->
@@ -169,6 +172,9 @@
       document.getElementById("error-dismiss").addEventListener("click", () => {
         errorBanner.classList.add("hidden");
       });
+      document.getElementById("error-reload").addEventListener("click", () => {
+        location.replace(location.pathname + "?fresh=" + Date.now());
+      });
 
       function openModal(id) {
         document.getElementById(id).classList.remove("hidden");
@@ -241,69 +247,113 @@
         }
       });
 
+      function supportsWebGL2() {
+        try {
+          const testCanvas = document.createElement("canvas");
+          const gl = testCanvas.getContext("webgl2");
+          if (!gl) return false;
+          const lose = gl.getExtension("WEBGL_lose_context");
+          if (lose) lose.loseContext();
+          return true;
+        } catch (_) {
+          return false;
+        }
+      }
+
+      async function fetchChunkVerified(url, expectedBytes, baseLoaded, totalBytes, blobParts) {
+        const totalMB = (totalBytes / (1024 * 1024)).toFixed(1);
+        for (let attempt = 0; attempt < 2; attempt++) {
+          const fetchOpts = attempt === 0 ? {} : { cache: "reload" };
+          const resp = await fetch(url, fetchOpts);
+          if (!resp.ok) throw new Error(`HTTP ${resp.status} loading ${url}`);
+
+          const startIdx = blobParts.length;
+          let chunkBytes = 0;
+          if (resp.body && resp.body.getReader) {
+            const reader = resp.body.getReader();
+            while (true) {
+              const { done, value } = await reader.read();
+              if (done) break;
+              blobParts.push(value);
+              chunkBytes += value.byteLength;
+              const mb = ((baseLoaded + chunkBytes) / (1024 * 1024)).toFixed(1);
+              setProgress(0.82 * ((baseLoaded + chunkBytes) / totalBytes), `Downloading world data (${mb} / ${totalMB} MB)`);
+            }
+          } else {
+            const buf = new Uint8Array(await resp.arrayBuffer());
+            blobParts.push(buf);
+            chunkBytes = buf.byteLength;
+            const mb = ((baseLoaded + chunkBytes) / (1024 * 1024)).toFixed(1);
+            setProgress(0.82 * ((baseLoaded + chunkBytes) / totalBytes), `Downloading world data (${mb} / ${totalMB} MB)`);
+          }
+
+          if (!expectedBytes || chunkBytes === expectedBytes) {
+            return chunkBytes;
+          }
+
+          // Stale cached/proxy chunk mismatch — drop pushed slices and reload fresh!
+          blobParts.length = startIdx;
+          if (attempt === 1) {
+            throw new Error(`Chunk size mismatch for ${url}: got ${chunkBytes} bytes, expected ${expectedBytes} bytes.`);
+          }
+          setProgress(0.82 * (baseLoaded / totalBytes), "Detected stale cached chunk — reloading fresh\u2026");
+        }
+        return 0;
+      }
+
       async function fetchChunkedDataUrl(baseDir) {
-        const mResp = await fetch(`${baseDir}/data-manifest.json`, { cache: "no-cache" });
+        const mResp = await fetch(`${baseDir}/data-manifest.json?t=${Date.now()}`, { cache: "no-store" });
         if (!mResp.ok) throw new Error(`HTTP ${mResp.status} loading data-manifest.json`);
         const manifest = await mResp.json();
+        const ver = encodeURIComponent(manifest.version || String(manifest.totalBytes));
         const total = manifest.totalBytes;
-        const totalMB = (total / (1024 * 1024)).toFixed(1);
-        const parts = [];
+        const blobParts = [];
         let loadedTotal = 0;
 
         for (let i = 0; i < manifest.chunks.length; i++) {
           const ch = manifest.chunks[i];
-          const resp = await fetch(`${baseDir}/${ch.name}`);
-          if (!resp.ok) throw new Error(`HTTP ${resp.status} loading ${ch.name}`);
+          const url = `${baseDir}/${ch.name}?v=${ver}`;
+          loadedTotal += await fetchChunkVerified(url, ch.bytes, loadedTotal, total, blobParts);
+        }
 
-          if (resp.body && resp.body.getReader) {
-            const reader = resp.body.getReader();
-            const chunks = [];
-            while (true) {
-              const { done, value } = await reader.read();
-              if (done) break;
-              chunks.push(value);
-              loadedTotal += value.byteLength;
-              const mb = (loadedTotal / (1024 * 1024)).toFixed(1);
-              setProgress(0.82 * (loadedTotal / total), `Downloading world data (${mb} / ${totalMB} MB)`);
-            }
-            const merged = new Uint8Array(chunks.reduce((s, c) => s + c.byteLength, 0));
-            let offset = 0;
-            for (const c of chunks) { merged.set(c, offset); offset += c.byteLength; }
-            parts.push(merged);
-          } else {
-            const buf = new Uint8Array(await resp.arrayBuffer());
-            loadedTotal += buf.byteLength;
-            parts.push(buf);
-            const mb = (loadedTotal / (1024 * 1024)).toFixed(1);
-            setProgress(0.82 * (loadedTotal / total), `Downloading world data (${mb} / ${totalMB} MB)`);
-          }
+        if (loadedTotal !== total) {
+          blobParts.length = 0;
+          throw new Error(`Assembled data size mismatch: got ${loadedTotal} bytes, expected ${total} bytes.`);
         }
 
         setProgress(0.84, "Assembling WebGL asset package\u2026");
-        const blob = new Blob(parts, { type: manifest.mimeType || "application/octet-stream" });
+        const blob = new Blob(blobParts, { type: manifest.mimeType || "application/octet-stream" });
+        blobParts.length = 0; // Free streamed Uint8Array references immediately to cut peak RAM!
         dataBlobUrl = URL.createObjectURL(blob);
-        return dataBlobUrl;
+        return { dataUrl: dataBlobUrl, ver };
       }
 
       async function boot() {
         try {
+          if (!supportsWebGL2()) {
+            const msg = "WebGL 2 is not available in this browser or tab. Please enable hardware acceleration or try a current Chrome, Safari, or Firefox window.";
+            loadingStatus.textContent = "WebGL 2 unavailable.";
+            showError(msg);
+            return;
+          }
+
           const buildUrl = "Build";
-          const dataUrl = await fetchChunkedDataUrl(buildUrl);
+          const { dataUrl, ver } = await fetchChunkedDataUrl(buildUrl);
 
           const script = document.createElement("script");
-          script.src = `${buildUrl}/webgl-build.loader.js`;
+          script.src = `${buildUrl}/webgl-build.loader.js?v=${ver}`;
           script.onload = () => {
             const config = {
               arguments: [],
               dataUrl: dataUrl,
-              frameworkUrl: `${buildUrl}/webgl-build.framework.js.unityweb`,
-              codeUrl: `${buildUrl}/webgl-build.wasm.unityweb`,
+              frameworkUrl: `${buildUrl}/webgl-build.framework.js.unityweb?v=${ver}`,
+              codeUrl: `${buildUrl}/webgl-build.wasm.unityweb?v=${ver}`,
               streamingAssetsUrl: "StreamingAssets",
               companyName: "Johansson Animation Studios",
               productName: "After the Rain",
               productVersion: "0.1.0-pass13b",
               matchWebGLToCanvasSize: true,
-              devicePixelRatio: Math.min(window.devicePixelRatio || 1, 2),
+              devicePixelRatio: Math.min(window.devicePixelRatio || 1, 1.5),
               showBanner: (msg, type) => {
                 if (type === "error") showError(msg);
                 else console.warn(`[Unity ${type}]`, msg);
@@ -315,13 +365,18 @@
               setProgress(0.84 + 0.16 * p, label);
             }).then((instance) => {
               unityInstance = instance;
+              if (dataBlobUrl) {
+                try { URL.revokeObjectURL(dataBlobUrl); } catch (_) {}
+                dataBlobUrl = null;
+              }
               setProgress(1, "Ready");
               loadingOverlay.classList.add("fade-out");
               setTimeout(() => { loadingOverlay.style.display = "none"; }, 520);
             }).catch((err) => {
               console.error(err);
+              const detail = (err && err.message) ? err.message : String(err);
               loadingStatus.textContent = "Failed to initialize WebGL.";
-              showError(String(err));
+              showError(`Unity WebGL initialization failed: ${detail}`);
             });
           };
           script.onerror = () => {
@@ -331,8 +386,9 @@
           document.body.appendChild(script);
         } catch (err) {
           console.error(err);
+          const detail = (err && err.message) ? err.message : String(err);
           loadingStatus.textContent = "Download failed.";
-          showError(String(err));
+          showError(detail);
         }
       }
 
