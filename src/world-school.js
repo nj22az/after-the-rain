@@ -1,4 +1,5 @@
 import * as THREE from '../vendor/three.module.js';
+import { addGlowPool } from './world-buildings.js';
 
 /**
  * Marine Electrical Engineering & Navigation School (V4.1) — R03 Limehouse-Level Polish Pass
@@ -82,117 +83,23 @@ function wrapTex(canvas, isSRGB, rx = 1, ry = 1) {
   return t;
 }
 
-// ── Fair-faced Japanese coastal architectural concrete panels (1024px, crisp 1:1 metre joints) ──
-function makeArchConcretePBR(baseRGB = [188, 186, 179], seed = 2041, panelCols = 2, panelRows = 1) {
-  const S = 1024;
-  const rng = mulberry(seed);
-  const diff = makeCanvas(S, S);
-  const hgt = makeCanvas(S, S);
-  const rough = makeCanvas(S, S);
-  const dc = diff.getContext('2d');
-  const hc = hgt.getContext('2d');
-  const rc = rough.getContext('2d');
-
-  dc.fillStyle = `rgb(${baseRGB[0]},${baseRGB[1]},${baseRGB[2]})`;
-  dc.fillRect(0, 0, S, S);
-  hc.fillStyle = '#a0a0a0';
-  hc.fillRect(0, 0, S, S);
-  rc.fillStyle = '#d8d8d8';
-  rc.fillRect(0, 0, S, S);
-
-  const pw = S / panelCols;
-  const ph = S / panelRows;
-
-  // Per-panel subtle tone variation (authentic poured concrete lift panels!)
-  for (let r = 0; r < panelRows; r++) {
-    for (let c = 0; c < panelCols; c++) {
-      const shift = Math.round((rng() - 0.5) * 14);
-      dc.fillStyle = `rgb(${baseRGB[0] + shift},${baseRGB[1] + shift},${baseRGB[2] + shift - 1})`;
-      dc.fillRect(c * pw, r * ph, pw, ph);
-    }
-  }
-
-  // Soft aggregate clouding (low contrast — realistic, never blotchy!)
-  for (let i = 0; i < 900; i++) {
-    const x = rng() * S;
-    const y = rng() * S;
-    const rad = 10 + rng() * 44;
-    const light = rng() > 0.5;
-    dc.fillStyle = light ? `rgba(225,223,216,${0.015 + rng() * 0.025})` : `rgba(88,90,86,${0.015 + rng() * 0.028})`;
-    dc.beginPath(); dc.arc(x, y, rad, 0, Math.PI * 2); dc.fill();
-  }
-
-  // Subtle vertical coastal rain runoff near top edge of each panel
-  for (let x = 0; x < S; x += 6) {
-    const len = 30 + rng() * 140;
-    const alpha = 0.02 + rng() * 0.045;
-    const grad = dc.createLinearGradient(0, 0, 0, len);
-    grad.addColorStop(0, `rgba(62,66,62,${alpha})`);
-    grad.addColorStop(1, 'rgba(62,66,62,0)');
-    dc.fillStyle = grad;
-    dc.fillRect(x, 0, 5, len);
-  }
-
-  // Crisp chamfered panel joint reveals & tie-rod cone holes
-  for (let c = 0; c <= panelCols; c++) {
-    const jx = Math.round(c * pw);
-    dc.fillStyle = 'rgba(72,72,68,0.42)'; dc.fillRect(jx - 3, 0, 6, S);
-    dc.fillStyle = 'rgba(215,213,206,0.25)'; dc.fillRect(jx + 3, 0, 3, S);
-    hc.fillStyle = '#383838'; hc.fillRect(jx - 4, 0, 8, S);
-  }
-  for (let r = 0; r <= panelRows; r++) {
-    const jy = Math.round(r * ph);
-    dc.fillStyle = 'rgba(72,72,68,0.42)'; dc.fillRect(0, jy - 3, S, 6);
-    hc.fillStyle = '#383838'; hc.fillRect(0, jy - 4, S, 8);
-  }
-  // Tie-rod dimples (2×3 architectural grid per panel)
-  for (let r = 0; r < panelRows; r++) {
-    for (let c = 0; c < panelCols; c++) {
-      for (const fx of [0.2, 0.8]) {
-        for (const fy of [0.22, 0.5, 0.78]) {
-          const tx = c * pw + pw * fx;
-          const ty = r * ph + ph * fy;
-          dc.fillStyle = 'rgba(76,76,72,0.52)';
-          dc.beginPath(); dc.arc(tx, ty, 6.5, 0, Math.PI * 2); dc.fill();
-          dc.fillStyle = 'rgba(48,48,46,0.65)';
-          dc.beginPath(); dc.arc(tx, ty, 3.5, 0, Math.PI * 2); dc.fill();
-          hc.fillStyle = '#202020';
-          hc.beginPath(); hc.arc(tx, ty, 6.5, 0, Math.PI * 2); hc.fill();
-          // Tiny rust/moisture sigh under tie hole
-          const g = dc.createLinearGradient(0, ty, 0, ty + 34);
-          g.addColorStop(0, 'rgba(92,82,66,0.16)');
-          g.addColorStop(1, 'rgba(92,82,66,0)');
-          dc.fillStyle = g;
-          dc.fillRect(tx - 3, ty, 6, 34);
-        }
-      }
-    }
-  }
-
-  // Fine mineral tooth
-  for (let i = 0; i < 6500; i++) {
-    const x = rng() * S;
-    const y = rng() * S;
-    const bright = rng() > 0.5;
-    dc.fillStyle = bright ? 'rgba(235,233,228,0.06)' : 'rgba(54,54,50,0.06)';
-    dc.fillRect(x, y, 2, 2);
-    const rv = bright ? 205 : 238;
-    rc.fillStyle = `rgba(${rv},${rv},${rv},0.22)`;
-    rc.fillRect(x, y, 3, 3);
-  }
-
-  const nor = heightToNormalCanvas(hgt, 2.0);
+function makeBakedArchConcreteHelper(mats) {
+  const cloneTex = (tex, rx, ry) => {
+    if (!tex) return null;
+    const t = tex.clone();
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.repeat.set(rx, ry);
+    t.needsUpdate = true;
+    return t;
+  };
   return {
-    baseDiff: diff,
-    baseNor: nor,
-    baseRough: rough,
     makeMat(rx, ry, tint = 0xffffff, roughVal = 0.86) {
       return new THREE.MeshStandardMaterial({
         color: tint,
-        map: wrapTex(diff, true, rx, ry),
-        normalMap: wrapTex(nor, false, rx, ry),
+        map: cloneTex(mats.baked.schoolArchDiff, rx, ry),
+        normalMap: cloneTex(mats.baked.schoolArchNor, rx, ry),
         normalScale: new THREE.Vector2(0.55, 0.55),
-        roughnessMap: wrapTex(rough, false, rx, ry),
+        roughnessMap: cloneTex(mats.baked.schoolArchRough, rx, ry),
         roughness: roughVal,
         metalness: 0.0,
       });
@@ -327,14 +234,14 @@ function makeACUnit(mats) {
 }
 
 export class MarineElectricalSchool {
-  constructor(scene, gltfLoader, mats, colliders, interactables, lampLights, buildingLights, callbacks = {}) {
+  constructor(scene, gltfLoader, mats, colliders, interactables, lampGlows, lampAnchors, callbacks = {}) {
     this.scene = scene;
     this.gltfLoader = gltfLoader;
     this.mats = mats;
     this.colliders = colliders;
     this.interactables = interactables;
-    this.lampLights = lampLights;
-    this.buildingLights = buildingLights;
+    this.lampGlows = lampGlows;
+    this.lampAnchors = lampAnchors;
     this.cb = callbacks;
 
     this.root = new THREE.Group();
@@ -486,8 +393,8 @@ export class MarineElectricalSchool {
     const midX = (minX + maxX) * 0.5;
     const midZ = (minZ + maxZ) * 0.5;
 
-    // Dedicated world-scale fair-faced architectural concrete PBR (1:1 metre scale!)
-    const archConc = makeArchConcretePBR([196, 193, 185], 2041, 2, 1);
+    // Dedicated world-scale fair-faced architectural concrete PBR (pre-baked WebP, ZERO CPU loop!)
+    const archConc = makeBakedArchConcreteHelper(this.mats);
     const southWMat = archConc.makeMat(3.5, 1.4, 0xf6f4ef, 0.88);
     const southEMat = archConc.makeMat(1.4, 1.4, 0xf6f4ef, 0.88);
     const sideWallMat = archConc.makeMat(3.8, 1.4, 0xf2f0eb, 0.88);
@@ -695,14 +602,12 @@ export class MarineElectricalSchool {
         this.addLocalBox(g, 0.07, 0.07, 0.16, bx, by, maxZ + 0.09, brushedSteelMat);
       }
     }
-    // Overhead linear sign-wash light bar
+    // Overhead linear sign-wash bar + soft dusk wash sprite (zero extra PointLights!)
     this.addLocalBox(g, 3.80, 0.045, 0.06, 0, 4.46, maxZ + 0.56, frameDarkMat);
     for (const bx of [-1.45, 1.45]) {
       this.addLocalBox(g, 0.035, 0.035, 0.52, bx, 4.46, maxZ + 0.29, frameDarkMat);
     }
-    this.signWashLight = new THREE.PointLight(0xffdfb0, 0.4, 9.5, 1.5);
-    this.signWashLight.position.set(0, 4.38, maxZ + 0.72);
-    g.add(this.signWashLight);
+    addGlowPool(g, this.mats.baked.glowHalo, new THREE.Vector3(0, 4.18, maxZ + 0.52), 0, 0xffdfb0, 2.2, 0, 0.55, 0.04, this.lampGlows);
 
     // Entrance room badge centered below canopy lip
     const entryTag = new THREE.Mesh(
@@ -712,11 +617,10 @@ export class MarineElectricalSchool {
     entryTag.position.set(0, 2.66, maxZ + 0.09);
     g.add(entryTag);
 
-    // Warm exterior dusk entrance sconce PointLight
-    const extLight = new THREE.PointLight(0xffcb82, 0, 14, 1.6);
-    extLight.position.set(0, 2.74, maxZ + 0.85);
-    g.add(extLight);
-    this.lampLights.push({ light: extLight, baseIntensity: 24 });
+    // Warm exterior dusk entrance sconce glow pool + pooled light anchor
+    const extLocal = new THREE.Vector3(0, 2.74, maxZ + 0.85);
+    addGlowPool(g, this.mats.baked.glowHalo, extLocal, 0.0, 0xffcb82, 2.2, 5.8, 0.78, 0.06, this.lampGlows);
+    this.lampAnchors.push({ pos: this.localToWorld(0, 2.74, maxZ + 0.85), color: 0xffcb82, duskI: 22, dayI: 0, distance: 15 });
 
     // Stone-capped concrete planter boxes flanking entrance (populated with real PolyHaven shrubs!)
     this.planterAnchors = [];
@@ -791,33 +695,15 @@ export class MarineElectricalSchool {
       this.addLocalBox(g, 1.52, 0.14, 1.12, vx, wallH + 1.14, -1.2, frameDarkMat);
     }
 
-    // ── Natural Directional Indoor Lighting (cool window daylight vs. warm ceiling fixtures!) ──
-    const windowEast = new THREE.PointLight(0xdceeff, 8.5, 13.5, 1.5);
-    windowEast.position.set(4.15, 2.35, 0.0);
-    this.interiorGroup.add(windowEast);
-    this.windowDayLights.push(windowEast);
-
-    const windowNorth = new THREE.PointLight(0xdceeff, 9.0, 12.5, 1.5);
-    windowNorth.position.set(-7.95, 2.45, -4.55);
-    this.interiorGroup.add(windowNorth);
-    this.windowDayLights.push(windowNorth);
-
-    const warmSpecs = [
-      [-1.8, 3.38, -2.0, 5.2], [2.2, 3.38, -2.0, 5.2],
-      [-1.8, 3.38, 2.2, 4.8],  [2.2, 3.38, 2.2, 4.8],
-      [-7.9, 3.38, -2.0, 6.2], [-7.9, 3.38, 2.2, 4.8],
-    ];
-    for (const [lx, ly, lz, baseI] of warmSpecs) {
-      const pl = new THREE.PointLight(0xfff1d8, baseI, 11.5, 1.6);
-      pl.position.set(lx, ly, lz);
-      this.interiorGroup.add(pl);
-      this.interiorLights.push({ light: pl, dayI: baseI, duskI: baseI * 1.95 });
+    // (Interior illumination comes from the fixed 4-light pool in AtmosphereSystem — zero shader recompiles!)
+    for (const [lx, lz] of [[-1.8, -2.0], [2.2, -2.0], [-7.9, -2.0]]) {
+      addGlowPool(this.interiorGroup, this.mats.baked.glowHalo, new THREE.Vector3(lx, 3.38, lz), 0, 0xfff1d8, 1.6, 0, 0.34, 0.22, this.lampGlows);
     }
   }
 
   // Zero-cost soft contact-shadow decals grounding desks, benches, credenza & shelves!
   buildContactShadows() {
-    const tex = makeContactShadowTex();
+    const tex = this.mats.baked.contactShadow;
     const mat = new THREE.MeshBasicMaterial({
       map: tex,
       transparent: true,

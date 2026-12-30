@@ -132,8 +132,51 @@ function makeConcreteBarrier(mats) {
   return m;
 }
 
+export function addGlowPool(parent, glowTex, pos, groundY, colorHex, haloSize, poolSize, duskAlpha, dayAlpha, lampGlows) {
+  if (!glowTex) return;
+  const hMat = new THREE.SpriteMaterial({
+    map: glowTex,
+    color: colorHex,
+    transparent: true,
+    opacity: dayAlpha,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+  });
+  const sprite = new THREE.Sprite(hMat);
+  sprite.position.copy(pos);
+  sprite.scale.set(haloSize, haloSize, 1);
+  parent.add(sprite);
+  lampGlows.push({ obj: sprite, mat: hMat, duskAlpha, dayAlpha });
+
+  if (poolSize > 0.1) {
+    const pMat = new THREE.MeshBasicMaterial({
+      map: glowTex,
+      color: colorHex,
+      transparent: true,
+      opacity: dayAlpha * 0.45,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      polygonOffset: true,
+      polygonOffsetFactor: -2,
+    });
+    const pool = new THREE.Mesh(new THREE.PlaneGeometry(poolSize, poolSize), pMat);
+    pool.rotation.x = -Math.PI / 2;
+    pool.position.set(pos.x, groundY + 0.028, pos.z);
+    parent.add(pool);
+    lampGlows.push({ obj: pool, mat: pMat, duskAlpha: duskAlpha * 0.42, dayAlpha: dayAlpha * 0.08 });
+  }
+}
+
+function addContactPad(parent, mats, ux, uy, uz, w, d) {
+  if (!mats.contactShadowMat) return;
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), mats.contactShadowMat);
+  m.rotation.x = -Math.PI / 2;
+  m.position.copy(u2t(ux, uy + 0.015, uz));
+  parent.add(m);
+}
+
 // ── Build Seawall, Arrival Boat Quay, Ferry Shelter, Bulk Fuel Station, Lamps & Guardrails ──
-export function buildHarbourInfrastructure(scene, mats, colliders, lampLights, buildingLights) {
+export function buildHarbourInfrastructure(scene, mats, colliders, lampGlows, lampAnchors) {
   const root = new THREE.Group();
   root.name = 'Harbour_Infrastructure';
 
@@ -216,10 +259,9 @@ export function buildHarbourInfrastructure(scene, mats, colliders, lampLights, b
   fSignBack.rotation.y = Math.PI;
   shelter.add(fSignBack);
 
-  const shLamp = new THREE.PointLight(0xffd28e, 0, 12, 1.7);
-  shLamp.position.copy(u2t(shX + 0.1, shY + 2.5, shZ));
-  shelter.add(shLamp);
-  lampLights.push({ light: shLamp, baseIntensity: 14 });
+  const shLampPos = u2t(shX + 0.1, shY + 2.5, shZ);
+  addGlowPool(shelter, mats.baked.glowHalo, shLampPos, shY, 0xffd28e, 1.9, 5.4, 0.85, 0.08, lampGlows);
+  lampAnchors.push({ pos: shLampPos, color: 0xffd28e, duskI: 16, dayI: 0, distance: 14 });
   quay.add(shelter);
 
   // 5. Bulk Marine Diesel Tank on Raised Concrete Bund Pad (uX=4.2..8.4, uZ=-7.85..-6.25, topY=0.14)
@@ -276,17 +318,15 @@ export function buildHarbourInfrastructure(scene, mats, colliders, lampLights, b
   fsS.position.copy(u2t(fsX, padTopY + 2.08, fsZ - 0.04));
   quay.add(fsS);
 
-  // 6. Wharf, Quay & Approach Road Streetlamps (real warm dusk PointLights!)
+  // 6. Wharf, Quay & Approach Road Streetlamps (zero PointLights — soft glow sprites/pools + pooled dynamic fill!)
   const addLampAt = (ux, uy, uz, yawDeg, intensity = 22) => {
     const l = makeStreetLamp(mats);
     l.group.position.copy(u2t(ux, uy, uz));
     l.group.rotation.y = uYaw(yawDeg);
     root.add(l.group);
     const wp = l.bulbPosLocal.clone().applyEuler(l.group.rotation).add(l.group.position);
-    const pl = new THREE.PointLight(0xffc67a, 0, 22, 1.5);
-    pl.position.copy(wp);
-    root.add(pl);
-    lampLights.push({ light: pl, baseIntensity: intensity, bulbMesh: l.group });
+    addGlowPool(root, mats.baked.glowHalo, wp, uy, 0xffc67a, 2.3, 6.8, 0.82, 0.06, lampGlows);
+    lampAnchors.push({ pos: wp, color: 0xffc67a, duskI: intensity, dayI: 0, distance: 20 });
   };
 
   for (const lx of [-36, -18, 12, 28, 44]) addLampAt(lx, 0.05, -6.9, 180, 24);
@@ -396,7 +436,7 @@ export function buildHarbourInfrastructure(scene, mats, colliders, lampLights, b
 }
 
 // ── Stream & Place Small Harbour Props (Tier 0 fast waterfront wave: boat, R-WASH, fuel, vending, dokan) ──
-export async function loadHarbourProps(scene, gltfLoader, mats, colliders, interactables, lampLights, vendingGlowLight) {
+export async function loadHarbourProps(scene, gltfLoader, mats, colliders, interactables, lampGlows, lampAnchors, vendingFlash) {
   const loadG = (url) =>
     new Promise((resolve) => {
       gltfLoader.load(
@@ -424,12 +464,11 @@ export async function loadHarbourProps(scene, gltfLoader, mats, colliders, inter
   if (boatG) {
     boatObj = boatG.scene;
     boatObj.name = 'Arrival_Coastal_Boat';
-    enhanceGltfMaterials(boatObj, 'arrival_boat');
+    enhanceGltfMaterials(boatObj, 'arrival_boat', false, true);
     boatObj.position.copy(u2t(5.38, SEA_LEVEL_Y + 0.04, -18.2));
     boatObj.rotation.y = uYaw(178);
     scene.add(boatObj);
 
-    // Taut hemp mooring ropes connecting boat to lower boarding stage cleats
     const ropeRoot = new THREE.Group();
     addRopeBetween(ropeRoot, 'MooringRope_Bow', u2t(3.98, SEA_LEVEL_Y + 1.05, -21.4), u2t(2.95, -0.34, -21.8), 0.022, mats.rope);
     addRopeBetween(ropeRoot, 'MooringRope_Stern', u2t(3.98, SEA_LEVEL_Y + 0.92, -13.9), u2t(2.95, -0.34, -13.6), 0.022, mats.rope);
@@ -437,11 +476,11 @@ export async function loadHarbourProps(scene, gltfLoader, mats, colliders, inter
   }
 
   let rwashBounds = null;
+  let rwashCenter = null;
   if (rwashG) {
     const rw = rwashG.scene;
     rw.name = 'R_WASH_CoinLaundry';
-    enhanceGltfMaterials(rw, 'rwash');
-    // Front glazing & entrance face South (+Z) toward Main Street & the Arrival Boat Dock!
+    enhanceGltfMaterials(rw, 'rwash', false, true);
     rw.rotation.y = 0;
     scene.add(rw);
     rw.updateMatrixWorld(true);
@@ -451,15 +490,14 @@ export async function loadHarbourProps(scene, gltfLoader, mats, colliders, inter
     rw.position.add(new THREE.Vector3(target.x - c0.x, target.y - b0.min.y, target.z - c0.z));
     rw.updateMatrixWorld(true);
     rwashBounds = new THREE.Box3().setFromObject(rw);
+    rwashCenter = rwashBounds.getCenter(new THREE.Vector3());
 
-    // 3 balanced cool-white interior lights
-    for (let i = 0; i < 3; i++) {
-      const lz = THREE.MathUtils.lerp(rwashBounds.min.z + 1.4, rwashBounds.max.z - 1.4, i / 2);
-      const pl = new THREE.PointLight(0xf0f7ff, 5.5, 7.5, 1.8);
-      pl.position.set(rwashBounds.getCenter(new THREE.Vector3()).x, rwashBounds.min.y + 2.35, lz);
-      scene.add(pl);
-    }
-    // Exterior side/back colliders leaving front South doorway open!
+    // Soft contact shadow pad + cool-white dusk storefront glow pulled clear of wall (zero specular hotspot!)
+    addContactPad(scene, mats, 8.0, 0.08, 8.8, rwashBounds.max.x - rwashBounds.min.x + 1.4, rwashBounds.max.z - rwashBounds.min.z + 1.4);
+    const rwFrontPos = new THREE.Vector3(rwashCenter.x, rwashBounds.min.y + 2.85, rwashBounds.max.z + 1.65);
+    addGlowPool(scene, mats.baked.glowHalo, rwFrontPos, 0.08, 0xdceeff, 1.8, 5.8, 0.42, 0.04, lampGlows);
+    lampAnchors.push({ pos: rwFrontPos, color: 0xeef6ff, duskI: 8.5, dayI: 1.2, distance: 14 });
+
     addWallColliderU(colliders, 'RWash_W', rwashBounds.min.x, rwashBounds.min.x + 0.25, 0, 2.8, -rwashBounds.max.z, -rwashBounds.min.z);
     addWallColliderU(colliders, 'RWash_E', rwashBounds.max.x - 0.25, rwashBounds.max.x, 0, 2.8, -rwashBounds.max.z, -rwashBounds.min.z);
     addWallColliderU(colliders, 'RWash_N', rwashBounds.min.x, rwashBounds.max.x, 0, 2.8, -rwashBounds.min.z - 0.25, -rwashBounds.min.z);
@@ -470,19 +508,23 @@ export async function loadHarbourProps(scene, gltfLoader, mats, colliders, inter
       const pz = pi === 0 ? -12.6 : -14.4;
       const p = pumpG.scene.clone(true);
       p.name = `Marine_Diesel_Pump_${pi + 1}`;
-      enhanceGltfMaterials(p, 'marine_fuel_pump');
+      enhanceGltfMaterials(p, 'marine_fuel_pump', false, true);
       p.rotation.y = uYaw(-90);
       p.position.copy(u2t(-0.35, 0.06, pz));
       scene.add(p);
       p.updateMatrixWorld(true);
       const pb = new THREE.Box3().setFromObject(p);
       p.position.y += 0.06 - pb.min.y;
+      addContactPad(scene, mats, -0.35, 0.06, pz, 1.35, 1.15);
     }
-    const fuelLamp = new THREE.PointLight(0xffe6b0, 3.5, 9, 1.8);
-    fuelLamp.position.copy(u2t(-0.15, 2.35, -13.5));
-    scene.add(fuelLamp);
-    lampLights.push({ light: fuelLamp, baseIntensity: 11 });
+    const fuelLampPos = u2t(-0.15, 2.35, -13.5);
+    addGlowPool(scene, mats.baked.glowHalo, fuelLampPos, 0.06, 0xffe6b0, 1.65, 4.6, 0.72, 0.08, lampGlows);
+    lampAnchors.push({ pos: fuelLampPos, color: 0xffe6b0, duskI: 12, dayI: 0, distance: 11 });
   }
+
+  const vendGlowPos = u2t(12.0, 1.65, 4.45);
+  addGlowPool(scene, mats.baked.glowHalo, vendGlowPos, 0.08, 0xe8f4ff, 1.45, 3.8, 0.46, 0.08, lampGlows);
+  lampAnchors.push({ pos: vendGlowPos, color: 0xeef6ff, duskI: 5.0, dayI: 1.0, distance: 9, isVending: true });
 
   const vendSpecs = [
     { g: vendRedG, name: 'Vending_MinatoDrinks_Red', ux: 11.35, uz: 6.45, items: ['塩サイダー (¥140)', '桃里白桃 (¥150)', '朝森珈琲 (¥130)', 'コーンスープ (¥150)'], prompt: 'Buy drink (みなとドリンク)' },
@@ -493,12 +535,13 @@ export async function loadHarbourProps(scene, gltfLoader, mats, colliders, inter
     if (!vs.g) continue;
     const vg = vs.g.scene;
     vg.name = vs.name;
-    enhanceGltfMaterials(vg, vs.name);
+    enhanceGltfMaterials(vg, vs.name, false, true);
     vg.position.copy(u2t(vs.ux, 0.08, vs.uz));
     scene.add(vg);
     vg.updateMatrixWorld(true);
     const vb = new THREE.Box3().setFromObject(vg);
     vg.position.y += 0.08 - vb.min.y;
+    addContactPad(scene, mats, vs.ux, 0.08, vs.uz, 1.55, 1.25);
     if (vs.items) {
       interactables.push({
         id: vs.name,
@@ -507,7 +550,7 @@ export async function loadHarbourProps(scene, gltfLoader, mats, colliders, inter
         pos: u2t(vs.ux, 1.1, vs.uz - 0.5),
         range: 2.8,
         items: vs.items,
-        vendingLight: vendingGlowLight,
+        vendingFlash,
       });
     }
   }
@@ -515,17 +558,18 @@ export async function loadHarbourProps(scene, gltfLoader, mats, colliders, inter
   if (dokanG) {
     const dk = dokanG.scene;
     dk.name = 'Dokan_Concrete_Pipes';
-    enhanceGltfMaterials(dk, 'dokan');
+    enhanceGltfMaterials(dk, 'dokan', false, true);
     dk.position.copy(u2t(-40.8 + 83.8, 0.11, 12.4 + 0.4));
     dk.rotation.y = uYaw(22);
     scene.add(dk);
     dk.updateMatrixWorld(true);
     const db = new THREE.Box3().setFromObject(dk);
     dk.position.y += 0.11 - db.min.y;
+    addContactPad(scene, mats, -40.8 + 83.8, 0.11, 12.4 + 0.4, 4.4, 3.2);
     colliders.push({ name: 'Dokan_Pipes', box: new THREE.Box3().setFromObject(dk) });
   }
 
-  return { boatObj, rwashBounds };
+  return { boatObj, rwashBounds, rwashCenter };
 }
 
 // ── Tier 1 Background Vessel: Chisum in Outer Cove (90 m offshore) ──
@@ -536,7 +580,7 @@ export function loadChisum(scene, gltfLoader) {
       (chisumG) => {
         const ch = chisumG.scene;
         ch.name = 'Chisum_Vessel_OuterCove';
-        enhanceGltfMaterials(ch, 'chisum');
+        enhanceGltfMaterials(ch, 'chisum', false, true);
         ch.position.copy(u2t(54, SEA_LEVEL_Y + 0.15, -90));
         ch.rotation.y = uYaw(52);
         scene.add(ch);
@@ -550,10 +594,12 @@ export function loadChisum(scene, gltfLoader) {
 
 // ── South-Facing Minato Shōten (Instant Exterior Shell + Lazy Stocked Interior & Thuan) ──
 export class MinatoShotenShop {
-  constructor(scene, gltfLoader, lampLights, callbacks = {}) {
+  constructor(scene, gltfLoader, mats, lampGlows, lampAnchors, callbacks = {}) {
     this.scene = scene;
     this.gltfLoader = gltfLoader;
-    this.lampLights = lampLights;
+    this.mats = mats;
+    this.lampGlows = lampGlows;
+    this.lampAnchors = lampAnchors;
     this.cb = callbacks;
 
     this.root = new THREE.Group();
@@ -597,11 +643,10 @@ export class MinatoShotenShop {
     const extG = await this.loadG('./assets/models/shop_exterior.glb');
     if (extG) {
       const model = extG.scene;
-      enhanceGltfMaterials(model, 'shop_exterior.glb', true, true);
+      enhanceGltfMaterials(model, 'shop_exterior.glb', false, true);
       this.exteriorGroup.add(model);
       this.root.updateMatrixWorld(true);
 
-      // Align Shop_Door_Center cleanly to uX = -3.20, uZ = +5.20 (Three.js X=-3.20, Z=-5.20)
       const doorAnchor = model.getObjectByName('Shop_Door_Center');
       const floorObj = model.getObjectByName('Floor_00894');
       if (doorAnchor) {
@@ -624,18 +669,16 @@ export class MinatoShotenShop {
         this.doorCenter = doorAnchor.getWorldPosition(new THREE.Vector3());
         this.doorCenter.y = this.floorY;
       }
+      const sb = new THREE.Box3().setFromObject(model);
+      const sc = sb.getCenter(new THREE.Vector3());
+      addContactPad(this.scene, this.mats, sc.x, 0.08, -sc.z, (sb.max.x - sb.min.x) + 1.8, (sb.max.z - sb.min.z) + 1.8);
       this.exteriorLoaded = true;
     }
 
-    // Warm entrance spill out onto Main Street sidewalk + subtle warm storefront glow before interior arrives
-    const spill = new THREE.PointLight(0xffe0b2, 5.2, 12.0, 1.7);
-    spill.position.set(this.doorCenter.x, 2.4, this.doorCenter.z + 1.3);
-    this.scene.add(spill);
-    this.lampLights.push({ light: spill, baseIntensity: 10 });
-
-    const frontGlow = new THREE.PointLight(0xfff0d8, 4.4, 8.5, 1.7);
-    frontGlow.position.set(this.doorCenter.x, this.floorY + 2.75, this.doorCenter.z - 2.0);
-    this.scene.add(frontGlow);
+    // Warm entrance glow sprite + dusk ground pool + pooled light anchor (zero extra PointLights!)
+    const spillPos = new THREE.Vector3(this.doorCenter.x, 2.45, this.doorCenter.z + 1.25);
+    addGlowPool(this.scene, this.mats.baked.glowHalo, spillPos, 0.08, 0xffe0b2, 2.5, 6.8, 0.80, 0.10, this.lampGlows);
+    this.lampAnchors.push({ pos: spillPos, color: 0xffe0b2, duskI: 14.0, dayI: 3.5, distance: 13.0 });
 
     return this;
   }
@@ -651,7 +694,7 @@ export class MinatoShotenShop {
     ]).then(([intG, thuanG]) => {
       if (intG) {
         const model = intG.scene;
-        enhanceGltfMaterials(model, 'shop_interior.glb', true, true);
+        enhanceGltfMaterials(model, 'shop_interior.glb', false, true);
         this.interiorGroup.add(model);
         this.interiorGroup.visible = true;
         this.root.updateMatrixWorld(true);
@@ -663,15 +706,10 @@ export class MinatoShotenShop {
           this.floorY = this.nekoCenter.y - 1.035;
           this.nekoFrontDir = new THREE.Vector3(-1, 0, 0).applyQuaternion(this.root.quaternion).normalize();
         }
-
-        // Balanced warm interior ceiling lights (front pair already illuminated by frontGlow)
+        // Subtle warm interior ceiling glow sprites (actual illumination comes from the fixed 4-light pool!)
         const ceilY = this.floorY + 2.75;
-        for (const dx of [-1.8, 1.4]) {
-          for (const dz of [-1.8, -5.0, -8.2]) {
-            const pl = new THREE.PointLight(0xfff0d8, 4.8, 8.2, 1.7);
-            pl.position.set(this.doorCenter.x + dx, ceilY, this.doorCenter.z + dz);
-            this.interiorGroup.add(pl);
-          }
+        for (const dz of [-2.2, -5.8]) {
+          addGlowPool(this.interiorGroup, this.mats.baked.glowHalo, new THREE.Vector3(this.doorCenter.x, ceilY, this.doorCenter.z + dz), this.floorY, 0xfff0d4, 1.8, 0, 0.35, 0.25, this.lampGlows);
         }
       }
       this.interiorLoaded = true;

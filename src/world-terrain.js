@@ -138,28 +138,36 @@ export function buildTerrainAndRoads(scene, mats) {
         vec3 V = normalize(cameraPosition - vWorldPos);
         float fresnel = pow(1.0 - max(dot(N, V), 0.0), 3.6);
 
-        // Shallow turquoise near seawall (Three.js z ~ +8.5m) & pier
+        // Shallow turquoise near seawall (Three.js z ~ +8.5m) & quay/pier stem
         float shoreDist = abs(vWorldPos.z - 8.5);
-        float shallow = exp(-shoreDist * 0.048);
-        vec3 col = mix(uDeepColor, uShallowColor, shallow * 0.88);
-        col = mix(col, uSkyColor, clamp(fresnel * 0.78 + 0.06, 0.0, 0.85));
+        float inQuayX = smoothstep(-9.5, -6.5, vWorldPos.x) * (1.0 - smoothstep(2.8, 6.2, vWorldPos.x));
+        float inQuayZ = smoothstep(8.0, 9.5, vWorldPos.z) * (1.0 - smoothstep(30.5, 34.5, vWorldPos.z));
+        float quayDist = inQuayX * inQuayZ;
+        float shallow = max(exp(-shoreDist * 0.048), quayDist * 0.92);
+        vec3 col = mix(uDeepColor, uShallowColor, shallow * 0.90);
+        col = mix(col, uSkyColor, clamp(fresnel * 0.86 + 0.08, 0.0, 0.90));
 
-        // Sun specular sparkle
+        // Sun & golden-hour specular sparkle
         vec3 H = normalize(uSunDir + V);
-        float spec = pow(max(dot(N, H), 0.0), 180.0);
-        float broad = pow(max(dot(N, H), 0.0), 22.0);
-        col += uSunColor * (spec * 1.45 + broad * 0.14);
+        float spec = pow(max(dot(N, H), 0.0), 220.0);
+        float broad = pow(max(dot(N, H), 0.0), 24.0);
+        col += uSunColor * (spec * 1.75 + broad * 0.18);
 
-        // Subtle shoreline foam along seawall (+Z = 8.5..9.6)
-        float foamLine = smoothstep(1.8, 0.0, max(0.0, vWorldPos.z - 8.55)) * smoothstep(-1.0, 0.4, vWorldPos.z - 8.55);
-        float foamNoise = 0.5 + 0.5 * sin(vWorldPos.x * 1.4 + uTime * 1.4) * cos(vWorldPos.z * 2.1 - uTime * 1.1);
-        float foam = foamLine * smoothstep(0.32, 0.78, foamNoise) * 0.48;
+        // Animated shoreline foam along seawall (+Z = 8.5..9.8) AND around quay/pier edges
+        float wallBand = smoothstep(2.2, 0.0, max(0.0, vWorldPos.z - 8.55)) * smoothstep(-0.6, 0.4, vWorldPos.z - 8.55);
+        float pierXDist = min(abs(vWorldPos.x - (-6.8)), abs(vWorldPos.x - 0.85));
+        float pierEdge = smoothstep(1.9, 0.0, pierXDist) * smoothstep(8.2, 9.2, vWorldPos.z) * (1.0 - smoothstep(29.8, 32.0, vWorldPos.z));
+        float pierEnd = smoothstep(2.0, 0.0, abs(vWorldPos.z - 30.8)) * smoothstep(-7.5, -5.8, vWorldPos.x) * (1.0 - smoothstep(0.6, 2.4, vWorldPos.x));
+        float foamNoise = 0.5 + 0.5 * sin(vWorldPos.x * 1.45 + uTime * 1.55) * cos(vWorldPos.z * 2.15 - uTime * 1.15);
+        float lapWave = 0.5 + 0.5 * sin(vWorldPos.z * 3.1 - uTime * 2.1 + vWorldPos.x * 0.4);
+        float foam = clamp(max(wallBand, max(pierEdge, pierEnd)), 0.0, 1.0) * smoothstep(0.28, 0.78, foamNoise * 0.65 + lapWave * 0.45) * 0.54;
         col = mix(col, uFoamColor, foam);
 
-        // Exponential squared fog matching scene.fog
+        // Exponential squared fog + seamless horizon mist blend into procedural sky
         float dist = length(cameraPosition - vWorldPos);
         float fogF = 1.0 - exp(-pow(dist * uFogDensity, 2.0));
-        col = mix(col, uFogColor, clamp(fogF, 0.0, 1.0));
+        float horizonMist = smoothstep(145.0, 290.0, dist) * 0.72;
+        col = mix(col, uFogColor, clamp(max(fogF, horizonMist), 0.0, 1.0));
         gl_FragColor = vec4(col, 1.0);
       }
     `,
@@ -186,7 +194,7 @@ export function buildTerrainAndRoads(scene, mats) {
   addSlabU('Main_Coastal_Road', -56, 60, -5.8, 2.2, 0.03, mats.asphaltWet, 0.4);
   addSlabU('Town_Sidewalk_Apron', -56, 60, 2.2, 30.0, 0.08, mats.asphaltDry, 0.5);
 
-  // Asphalt puddles, cracks & curb grime decals
+  // Road cracks & curb grime decals (wet puddles now live directly inside the real-time asphalt shader!)
   const addDecalU = (name, ux, uy, uz, w, d, mat) => {
     const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), mat);
     m.name = name;
@@ -194,10 +202,6 @@ export function buildTerrainAndRoads(scene, mats) {
     m.position.copy(u2t(ux, uy, uz));
     group.add(m);
   };
-  addDecalU('Puddle_Main_1', -12.0, 0.042, -2.1, 6.0, 3.8, mats.decalPuddle);
-  addDecalU('Puddle_Main_2', 3.5, 0.042, -1.6, 5.6, 3.4, mats.decalPuddle);
-  addDecalU('Puddle_Main_3', 22.0, 0.042, -2.4, 6.2, 3.5, mats.decalPuddle);
-  addDecalU('Puddle_ShopLot', 4.5, 0.092, 3.4, 4.5, 3.0, mats.decalPuddle);
   addDecalU('Crack_1', -6.0, 0.041, -3.1, 6.2, 4.0, mats.decalCrack);
   addDecalU('Crack_2', 15.5, 0.041, -0.5, 5.5, 3.6, mats.decalCrack);
   addDecalU('Grime_Curb_W', -16.0, 0.091, 2.35, 24.0, 1.3, mats.decalGrime);

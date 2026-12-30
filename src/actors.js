@@ -17,7 +17,7 @@ export class LivingActor {
     this.name = name;
     this.root = gltf.scene;
     this.root.name = `${name}_Hero_Actor`;
-    enhanceGltfMaterials(this.root, name, true, true);
+    enhanceGltfMaterials(this.root, name, false, true);
     this.scene = scene;
     this.opts = options;
 
@@ -243,10 +243,12 @@ export class LivingActor {
     // Update interactable anchor position
     this.interactable.pos.set(this.root.position.x, this.root.position.y + 1.15, this.root.position.z);
 
-    // Vending flash light pulse
-    if (this.opts.vendingLight && this.vendingFlashTimer > 0) {
+    // Vending flash pulse (shared state consumed by fixed 4-light pool!)
+    if (this.opts.vendingFlash && this.vendingFlashTimer > 0) {
       this.vendingFlashTimer -= dt;
-      this.opts.vendingLight.intensity = 2.2 + Math.max(0, Math.sin(this.vendingFlashTimer * 18)) * 3.8;
+      this.opts.vendingFlash.intensity = 2.2 + Math.max(0, Math.sin(this.vendingFlashTimer * 18)) * 5.8;
+    } else if (this.opts.vendingFlash && this.vendingFlashTimer <= 0) {
+      this.opts.vendingFlash.intensity = 2.2;
     }
 
     // Step animation mixer
@@ -387,15 +389,11 @@ export function placeThuanActor(scene, thuanG, floorY, nekoCenter, nekoFrontDir,
       { name: 'Maneki Neko', standPos: atShop(-0.88, 0.05), faceTarget: nekoCenter.clone(), minDur: 7, maxDur: 12 },
     ],
   });
-  // Soft eye-level beauty fill light inside Minato Shōten (customer side of counter)
-  const bFill = new THREE.PointLight(0xfff5ec, 1.85, 4.8, 1.8);
-  bFill.position.copy(tStart).add(new THREE.Vector3(0, 1.45, 0)).addScaledVector(nekoFrontDir, 1.65);
-  scene.add(bFill);
   interactables.push(thuan.interactable);
   return thuan;
 }
 
-export async function loadRutaActor(scene, gltfLoader, vendingGlowLight, interactables) {
+export async function loadRutaActor(scene, gltfLoader, vendingFlash, interactables) {
   const rutaG = await new Promise((resolve) => {
     gltfLoader.load('./assets/models/ruta.glb', (g) => resolve(g), undefined, () => resolve(null));
   });
@@ -409,7 +407,7 @@ export async function loadRutaActor(scene, gltfLoader, vendingGlowLight, interac
     rainHurrySpeed: 1.42,
     rainShelterStationIndex: 4,
     counterGreetStationIndex: -1,
-    vendingLight: vendingGlowLight,
+    vendingFlash,
     prompt: 'Talk to Ruta',
     speaker: 'Ruta  (渡船場 • Berth 01)',
     dialogueLines: [
@@ -436,10 +434,6 @@ export async function loadRutaActor(scene, gltfLoader, vendingGlowLight, interac
       { name: 'Ferry Shelter', standPos: u2t(-4.05, 0.06, -13.8), faceTarget: u2t(2.0, 1.2, -15.5), minDur: 9, maxDur: 14 },
     ],
   });
-  // Subtle sky-bounce fill on Berth 01
-  const rFill = new THREE.PointLight(0xeef6ff, 2.4, 5.0, 1.7);
-  rFill.position.copy(rStart).add(new THREE.Vector3(0, 1.65, 0)).addScaledVector(rFwd, 1.85);
-  scene.add(rFill);
   interactables.push(ruta.interactable);
   return ruta;
 }

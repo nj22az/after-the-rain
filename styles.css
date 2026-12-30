@@ -202,12 +202,12 @@ html, body {
 .hud-btn:hover { background: rgba(255, 255, 255, 0.16); }
 
 @media (max-width: 520px) {
-  .hud-bar { gap: 4px; width: 96vw; flex-wrap: nowrap; overflow-x: auto; justify-content: flex-start; padding-bottom: 2px; -webkit-overflow-scrolling: touch; }
-  .hud-group { padding: 3px; gap: 2px; flex-wrap: nowrap; flex-shrink: 0; }
-  .hud-btn { font-size: 11px; padding: 6px 8px; }
-  .touch-joystick { bottom: 86px; left: 16px; width: 82px; height: 82px; }
-  #interact-prompt { bottom: 132px; left: 56%; max-width: 68vw; font-size: 12.5px; padding: 10px 16px; }
-  #subtitle-bar { bottom: 194px; left: 56%; max-width: 68vw; font-size: 11.5px; padding: 6px 12px; }
+  .hud-bar { gap: 4px; width: 96vw; flex-wrap: wrap; justify-content: center; overflow-x: visible; }
+  .hud-group { padding: 3px; gap: 1px; flex-wrap: nowrap; }
+  .hud-btn { font-size: 10.5px; padding: 5px 7px; }
+  .touch-joystick { bottom: 104px; left: 14px; width: 78px; height: 78px; }
+  #interact-prompt { bottom: 138px; left: 56%; max-width: 66vw; font-size: 12px; padding: 10px 14px; }
+  #subtitle-bar { bottom: 204px; left: 56%; max-width: 66vw; font-size: 11px; padding: 6px 10px; }
 }
 
 .touch-joystick {

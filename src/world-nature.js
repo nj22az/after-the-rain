@@ -9,6 +9,7 @@ import {
   mulberry32,
 } from './coords.js';
 import { enhanceGltfMaterials } from './materials.js';
+import { buildCoastalTreePrototypes } from './coastal-trees.js';
 
 function addCatenaryWire(parent, name, a, b, sag, radius, mat, segs = 12) {
   const pts = [];
@@ -57,7 +58,7 @@ function buildInstancedFromProto(protoScene, transforms, name, castShadow = true
   return out;
 }
 
-export async function loadNatureAndProps(scene, gltfLoader, mats, colliders, interactables, onStatus) {
+export async function loadNatureAndProps(scene, gltfLoader, mats, colliders, interactables, windUniforms, onStatus) {
   const root = new THREE.Group();
   root.name = 'Coastal_Nature_And_Props';
   scene.add(root);
@@ -73,7 +74,7 @@ export async function loadNatureAndProps(scene, gltfLoader, mats, colliders, int
               if (o.name && o.name.toLowerCase().includes('_aged')) o.visible = false;
             });
           }
-          enhanceGltfMaterials(g.scene, `Env/${name}`, true, true);
+          enhanceGltfMaterials(g.scene, `Env/${name}`, false, true);
           resolve(g.scene);
         },
         undefined,
@@ -85,7 +86,7 @@ export async function loadNatureAndProps(scene, gltfLoader, mats, colliders, int
       gltfLoader.load(
         `./assets/models/${name}.glb`,
         (g) => {
-          enhanceGltfMaterials(g.scene, name, true, true);
+          enhanceGltfMaterials(g.scene, name, false, true);
           resolve(g.scene);
         },
         undefined,
@@ -123,7 +124,6 @@ export async function loadNatureAndProps(scene, gltfLoader, mats, colliders, int
   const batch2Promise = Promise.all([
     loadEnv('coastal_cliff_01'), loadEnv('coastal_cliff_02'), loadEnv('coast_rocks_01'),
     loadEnv('rock_moss_01'), loadEnv('rock_moss_02'), loadEnv('boulder_01'),
-    loadEnv('fir_tree_a'), loadEnv('pine_tree_a'), loadEnv('island_tree_01'),
     loadEnv('fern_02_b'), loadEnv('shrub_02_a'), loadEnv('shrub_02_b'),
   ]);
 
@@ -246,8 +246,8 @@ export async function loadNatureAndProps(scene, gltfLoader, mats, colliders, int
   placeGrounded(crate, 'Akichi_Crate', -34.5 + 83.8, 0.11, 14.8 + 0.4, 14, 1.25, true);
   placeGrounded(barrel, 'Akichi_Drum', -45.0 + 83.8, 0.11, 15.3 + 0.4, 28, 1.0, true);
 
-  // Batch 2: Coastal Cliffs, Rocks & Instanced PolyHaven Forest (3 untouched species, already downloaded in parallel!)
-  const [cliff1, cliff2, crocks, moss1, moss2, bould, firA, pineA, broad1, fernB, shrubA, shrubB] =
+  // Batch 2: Coastal Cliffs, Rocks & Understory (3 heavy tree GLBs replaced by wind-swaying game-LOD coastal forest!)
+  const [cliff1, cliff2, crocks, moss1, moss2, bould, fernB, shrubA, shrubB] =
     await batch2Promise;
 
   const placeAbs = (proto, nm, ux, uy, uz, yawDeg, scale) => {
@@ -304,38 +304,36 @@ export async function loadNatureAndProps(scene, gltfLoader, mats, colliders, int
     EastHeadland: [],
   });
 
-  // Normalize 3 untouched PolyHaven tree species and scatter 120 lush hillside trees
-  const treeDefs = [
-    { p: firA, h: 12.8, zones: makeZoneBuckets() },
-    { p: pineA, h: 12.2, zones: makeZoneBuckets() },
-    { p: broad1, h: 10.6, zones: makeZoneBuckets() },
-  ].filter((t) => t.p);
-  treeDefs.forEach((td) => {
-    td.p.updateMatrixWorld(true);
-    const h = Math.max(0.25, new THREE.Box3().setFromObject(td.p).getSize(new THREE.Vector3()).y);
-    td.normScale = td.h / h;
-  });
+  // Build 3 lush, wind-swaying game-LOD Japanese coastal tree archetypes (0 KB GLB download!)
+  const treeProtos = buildCoastalTreePrototypes(mats, windUniforms).map((p) => ({
+    proto: p,
+    zones: makeZoneBuckets(),
+  }));
 
   const rng = mulberry32(1989);
   const euler = new THREE.Euler();
-  const makeXform = (ux, uy, uz, rx, ry, rz, s) => ({
+  const makeXform = (ux, uy, uz, rx, ry, rz, s, tint) => ({
     pos: u2t(ux, uy, uz),
     quat: new THREE.Quaternion().setFromEuler(euler.set(rx, ry, rz)),
     scale: new THREE.Vector3(s, s, s),
+    tint,
   });
 
+  // Scatter 150 lush coastal pines, cedars & broadleaves across the 4 spatial zones
   let placed = 0;
-  for (let i = 0; i < 320 && placed < 65; i++) {
+  for (let i = 0; i < 420 && placed < 78; i++) {
     const wx = -78 + rng() * 158;
     const wz = 28.8 + rng() * 27.0;
     if (distanceToApproachRoadU(wx, wz).dist < 6.2) continue;
     const wy = computeIslandHeightU(wx, wz);
     if (wy < 0.05) continue;
-    const td = treeDefs[Math.floor(rng() * treeDefs.length)];
-    td.zones[zoneOf(wx, wz)].push(makeXform(wx, wy - 0.65, wz, (rng() - 0.5) * 0.08, rng() * Math.PI * 2, (rng() - 0.5) * 0.08, td.normScale * (0.96 + rng() * 0.52)));
+    const tp = treeProtos[Math.floor(rng() * treeProtos.length)];
+    const sc = 0.88 + rng() * 0.48;
+    const tint = new THREE.Color().setHSL(0.28 + (rng() - 0.5) * 0.04, 0.06 + rng() * 0.08, 0.86 + rng() * 0.20);
+    tp.zones[zoneOf(wx, wz)].push(makeXform(wx, wy - 0.55, wz, (rng() - 0.5) * 0.07, rng() * Math.PI * 2, (rng() - 0.5) * 0.07, sc, tint));
     placed++;
   }
-  for (let i = 0; i < 650 && placed < 120; i++) {
+  for (let i = 0; i < 780 && placed < 150; i++) {
     const wx = -118 + rng() * 240;
     const wz = -52 + rng() * 168;
     const onBack = wz > 42;
@@ -344,16 +342,38 @@ export async function loadNatureAndProps(scene, gltfLoader, mats, colliders, int
     if (distanceToApproachRoadU(wx, wz).dist < 6.2) continue;
     const wy = computeIslandHeightU(wx, wz);
     if (wy < 1.8) continue;
-    const idx = rng() < 0.66 ? Math.floor(rng() * Math.min(2, treeDefs.length)) : treeDefs.length - 1;
-    const td = treeDefs[idx];
-    td.zones[zoneOf(wx, wz)].push(makeXform(wx, wy - 0.75, wz, (rng() - 0.5) * 0.09, rng() * Math.PI * 2, (rng() - 0.5) * 0.09, td.normScale * (0.94 + rng() * 0.58)));
+    const idx = rng() < 0.68 ? Math.floor(rng() * 2) : 2;
+    const tp = treeProtos[idx];
+    const sc = 0.90 + rng() * 0.54;
+    const tint = new THREE.Color().setHSL(0.29 + (rng() - 0.5) * 0.04, 0.05 + rng() * 0.08, 0.84 + rng() * 0.22);
+    tp.zones[zoneOf(wx, wz)].push(makeXform(wx, wy - 0.65, wz, (rng() - 0.5) * 0.08, rng() * Math.PI * 2, (rng() - 0.5) * 0.08, sc, tint));
     placed++;
   }
-  treeDefs.forEach((td, i) => {
-    for (const [zName, list] of Object.entries(td.zones)) {
-      for (const im of buildInstancedFromProto(td.p, list, `Forest_${zName}_${i}`, false)) {
-        zoneGroups[zName].add(im);
+
+  const instMat = new THREE.Matrix4();
+  treeProtos.forEach((tp) => {
+    for (const [zName, list] of Object.entries(tp.zones)) {
+      if (list.length === 0) continue;
+      const barkIM = new THREE.InstancedMesh(tp.proto.trunkGeo, tp.proto.barkMat, list.length);
+      const leafIM = new THREE.InstancedMesh(tp.proto.foliageGeo, tp.proto.foliageMat, list.length);
+      barkIM.name = `CoastalTree_${zName}_${tp.proto.name}_Bark`;
+      leafIM.name = `CoastalTree_${zName}_${tp.proto.name}_Foliage`;
+      barkIM.castShadow = false;
+      barkIM.receiveShadow = true;
+      leafIM.castShadow = false;
+      leafIM.receiveShadow = true;
+      for (let i = 0; i < list.length; i++) {
+        instMat.compose(list[i].pos, list[i].quat, list[i].scale);
+        barkIM.setMatrixAt(i, instMat);
+        leafIM.setMatrixAt(i, instMat);
+        leafIM.setColorAt(i, list[i].tint);
       }
+      barkIM.instanceMatrix.needsUpdate = true;
+      leafIM.instanceMatrix.needsUpdate = true;
+      if (leafIM.instanceColor) leafIM.instanceColor.needsUpdate = true;
+      barkIM.computeBoundingSphere?.();
+      leafIM.computeBoundingSphere?.();
+      zoneGroups[zName].add(barkIM, leafIM);
     }
   });
 
@@ -399,7 +419,7 @@ export async function loadNatureAndProps(scene, gltfLoader, mats, colliders, int
     if (distanceToApproachRoadU(wx, wz).dist < 6.2) continue;
     const wy = computeIslandHeightU(wx, wz);
     const rd = rockDefs[i % rockDefs.length];
-    rd.zones[zoneOf(wx, wz)].push(makeXform(wx, wy - 0.35, wz, (rng() - 0.5) * 0.15, rng() * Math.PI * 2, (rng() - 0.5) * 0.15, 0.75 + rng() * 1.15));
+    rd.zones[zoneOf(wx, wz)].push(makeXform(wx, wy - 0.85, wz, (rng() - 0.5) * 0.15, rng() * Math.PI * 2, (rng() - 0.5) * 0.15, 0.75 + rng() * 1.15));
   }
   rockDefs.forEach((rd, i) => {
     for (const [zName, list] of Object.entries(rd.zones)) {

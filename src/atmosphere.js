@@ -1,23 +1,194 @@
 import * as THREE from '../vendor/three.module.js';
 import { u2t } from './coords.js';
 
+const SKY_VERT = /* glsl */ `
+  varying vec3 vDir;
+  void main() {
+    vDir = normalize(position);
+    vec4 wp = modelMatrix * vec4(position, 1.0);
+    gl_Position = projectionMatrix * viewMatrix * wp;
+  }
+`;
+
+const SKY_FRAG = /* glsl */ `
+  uniform float uTime;
+  uniform vec3 uSunDir;
+  uniform vec3 uZenithColor;
+  uniform vec3 uHorizonColor;
+  uniform vec3 uSunColor;
+  uniform vec3 uGroundColor;
+  uniform vec3 uCloudColor;
+  uniform vec3 uCloudShadowColor;
+  uniform float uCloudCover;
+  uniform float uDuskMix;
+  uniform float uRainMix;
+  varying vec3 vDir;
+
+  float sHash(vec2 p) {
+    return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
+  }
+  float sNoise(vec2 p) {
+    vec2 i = floor(p);
+    vec2 f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    return mix(
+      mix(sHash(i), sHash(i + vec2(1.0, 0.0)), f.x),
+      mix(sHash(i + vec2(0.0, 1.0)), sHash(i + vec2(1.0, 1.0)), f.x),
+      f.y
+    );
+  }
+  float sFbm(vec2 p) {
+    float v = 0.0;
+    float a = 0.52;
+    mat2 rot = mat2(0.80, -0.60, 0.60, 0.80);
+    for (int i = 0; i < 4; i++) {
+      v += a * sNoise(p);
+      p = rot * p * 2.05 + vec2(4.2, -2.7);
+      a *= 0.48;
+    }
+    return v;
+  }
+
+  void main() {
+    vec3 dir = normalize(vDir);
+    float up = max(dir.y, 0.0);
+
+    // Rayleigh zenith-to-horizon coastal atmospheric gradient
+    float gradPow = mix(0.48, 0.36, uDuskMix);
+    vec3 sky = mix(uHorizonColor, uZenithColor, pow(up, gradPow));
+
+    // Mie sun scattering halo & soft golden disc
+    float sunDot = max(dot(dir, normalize(uSunDir)), 0.0);
+    float horizonGlow = pow(1.0 - up, 4.2) * pow(sunDot, 1.6);
+    float mieHalo = pow(sunDot, mix(7.0, 5.0, uDuskMix)) * mix(0.32, 0.68, uDuskMix);
+    float sunDisc = smoothstep(0.9968, 0.9994, sunDot) * (1.0 - uRainMix * 0.78);
+    sky += uSunColor * (mieHalo * (1.0 - uRainMix * 0.55) + horizonGlow * mix(0.18, 0.62, uDuskMix) + sunDisc * 1.65);
+
+    // Subtle twilight indigo zenith / soft rose-apricot coastal horizon band near dusk (Makoto Shinkai balance!)
+    if (uDuskMix > 0.01) {
+      float band = exp(-pow((dir.y - 0.07) * 7.2, 2.0));
+      sky += vec3(0.30, 0.14, 0.11) * band * uDuskMix * (0.22 + 0.45 * sunDot);
+    }
+
+    // Drifting multi-octave coastal clouds projected onto curved sky plane
+    if (dir.y > -0.02) {
+      vec2 cuv = dir.xz / (max(dir.y, 0.0) + 0.17);
+      vec2 drift = vec2(uTime * 0.011, uTime * 0.005);
+      float n1 = sFbm(cuv * 1.15 + drift);
+      float n2 = sFbm(cuv * 2.4 - drift * 1.3 + n1 * 0.65);
+      float density = smoothstep(1.0 - uCloudCover, 1.0 - uCloudCover + 0.36, n1 * 0.72 + n2 * 0.34);
+
+      // Forward-lit silver/golden rims toward sun
+      vec2 sOff = normalize(uSunDir.xz + vec2(0.0001)) * 0.09;
+      float nLit = sFbm((cuv + sOff) * 1.15 + drift);
+      float lit = clamp((n1 - nLit) * 3.8 + 0.55 + sunDot * 0.45, 0.0, 1.0);
+      vec3 cCol = mix(uCloudShadowColor, uCloudColor, lit);
+      cCol += uSunColor * pow(sunDot, 4.0) * (1.0 - density * 0.5) * mix(0.18, 0.52, uDuskMix);
+
+      float horFade = smoothstep(0.0, 0.19, dir.y);
+      sky = mix(sky, cCol, density * horFade * mix(0.84, 0.94, uRainMix));
+    }
+
+    // Soft coastal sea-mist horizon band
+    float mistBand = exp(-abs(dir.y) * mix(9.0, 6.2, uRainMix));
+    sky = mix(sky, uHorizonColor, mistBand * mix(0.45, 0.78, uRainMix));
+
+    // Lower hemisphere ocean-bounce blend (for reflections & steep down-angles)
+    if (dir.y < 0.0) {
+      sky = mix(uHorizonColor, uGroundColor, smoothstep(0.0, -0.26, dir.y));
+    }
+
+    gl_FragColor = vec4(sky, 1.0);
+  }
+`;
+
+function createSkyUniforms(dusk = false) {
+  return {
+    uTime: { value: 12.0 },
+    uSunDir: { value: u2t(dusk ? -58 : -28, dusk ? 16 : 38, dusk ? -36 : -32).normalize() },
+    uZenithColor: { value: new THREE.Color(dusk ? 0x162448 : 0x3b638a) },
+    uHorizonColor: { value: new THREE.Color(dusk ? 0x564c6c : 0xb3c2ce) },
+    uSunColor: { value: new THREE.Color(dusk ? 0xffb278 : 0xfff0d4) },
+    uGroundColor: { value: new THREE.Color(dusk ? 0x111a2a : 0x3b4e5a) },
+    uCloudColor: { value: new THREE.Color(dusk ? 0xb98a88 : 0xeaf0f5) },
+    uCloudShadowColor: { value: new THREE.Color(dusk ? 0x262944 : 0x6b7b8c) },
+    uCloudCover: { value: dusk ? 0.52 : 0.62 },
+    uDuskMix: { value: dusk ? 1.0 : 0.0 },
+    uRainMix: { value: 0.0 },
+  };
+}
+
+/**
+ * Generate crisp overcast & dusk PMREM cubemaps directly on the GPU in < 15 ms (0 KB network download!).
+ */
+function generateProceduralEnvMaps(renderer) {
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  const envScene = new THREE.Scene();
+  const geo = new THREE.SphereGeometry(20, 32, 16);
+
+  const bake = (dusk) => {
+    const uniforms = createSkyUniforms(dusk);
+    uniforms.uTime.value = 18.0;
+    const mat = new THREE.ShaderMaterial({
+      uniforms,
+      vertexShader: SKY_VERT,
+      fragmentShader: SKY_FRAG,
+      side: THREE.BackSide,
+      depthWrite: false,
+    });
+    const mesh = new THREE.Mesh(geo, mat);
+    envScene.add(mesh);
+    const rt = pmrem.fromScene(envScene, 0.02);
+    envScene.remove(mesh);
+    mat.dispose();
+    return rt.texture;
+  };
+
+  const overcast = bake(false);
+  const dusk = bake(true);
+  geo.dispose();
+  pmrem.dispose();
+  return { overcast, dusk };
+}
+
 export class AtmosphereSystem {
-  constructor(scene, renderer, envMaps, oceanUniforms, lampLights, buildingLights) {
+  constructor(scene, renderer, oceanUniforms, roadUniforms, windUniforms, lampGlows, lampAnchors, isTouchDevice = false) {
     this.scene = scene;
     this.renderer = renderer;
-    this.envMaps = envMaps;
     this.oceanUniforms = oceanUniforms;
-    this.lampLights = lampLights;
-    this.buildingLights = buildingLights;
+    this.roadUniforms = roadUniforms;
+    this.windUniforms = windUniforms;
+    this.lampGlows = lampGlows || [];
+    this.lampAnchors = lampAnchors || [];
     this.isDusk = false;
     this.isRaining = false;
-    this.time = 0;
+    this.time = 12.0;
 
-    // Directional Sun
-    this.sun = new THREE.DirectionalLight(0xfff4e0, 2.1);
+    // ── Instant Procedural GPU IBL (0 KB downloaded!) ──
+    this.envMaps = generateProceduralEnvMaps(renderer);
+
+    // ── Real-Time Procedural Atmospheric Sky Dome + Drifting Coastal Clouds ──
+    this.skyUniforms = createSkyUniforms(false);
+    const skyMat = new THREE.ShaderMaterial({
+      uniforms: this.skyUniforms,
+      vertexShader: SKY_VERT,
+      fragmentShader: SKY_FRAG,
+      side: THREE.BackSide,
+      depthWrite: false,
+      fog: false,
+    });
+    this.skyDome = new THREE.Mesh(new THREE.SphereGeometry(420, 36, 20), skyMat);
+    this.skyDome.name = 'Sky_Procedural_Atmosphere';
+    this.skyDome.frustumCulled = false;
+    this.skyDome.renderOrder = -10;
+    scene.add(this.skyDome);
+
+    // ── Directional Sun (lean shadow map: 1024 mobile / 2048 desktop) ──
+    this.sun = new THREE.DirectionalLight(0xfff4e0, 2.05);
     this.sun.position.copy(u2t(-28, 38, -32));
     this.sun.castShadow = true;
-    this.sun.shadow.mapSize.set(2048, 2048);
+    const sm = isTouchDevice ? 1024 : 2048;
+    this.sun.shadow.mapSize.set(sm, sm);
     this.sun.shadow.camera.near = 5;
     this.sun.shadow.camera.far = 160;
     const sc = 56;
@@ -25,18 +196,28 @@ export class AtmosphereSystem {
     this.sun.shadow.camera.right = sc;
     this.sun.shadow.camera.top = sc;
     this.sun.shadow.camera.bottom = -sc;
-    this.sun.shadow.bias = -0.0005;
+    this.sun.shadow.bias = -0.0006;
     this.sun.shadow.normalBias = 0.03;
     scene.add(this.sun);
 
-    this.hemi = new THREE.HemisphereLight(0xc2d2e0, 0x3f4338, 0.85);
+    this.hemi = new THREE.HemisphereLight(0xc2d4e6, 0x3f4338, 0.92);
     scene.add(this.hemi);
 
-    this.fog = new THREE.FogExp2(0x9aa6b0, 0.0046);
+    // ── FIXED 4-Light Pool added on Frame 1 (ZERO dynamic scene.add(PointLight) -> ZERO shader recompiles!) ──
+    this.poolLights = [];
+    for (let i = 0; i < 4; i++) {
+      const pl = new THREE.PointLight(0xffe0b2, 0, 16, 1.6);
+      pl.position.set(0, -50, 0);
+      scene.add(pl);
+      this.poolLights.push(pl);
+    }
+    this._sortedBuf = [];
+
+    this.fog = new THREE.FogExp2(0xaab8c4, 0.0040);
     scene.fog = this.fog;
 
-    // ── Coastal Drizzle Rain Streaks (crisp elongated LineSegments instead of square dots!) ──
-    const rainCount = 900;
+    // ── Coastal Drizzle Rain Streaks ──
+    const rainCount = isTouchDevice ? 550 : 900;
     const rainPos = new Float32Array(rainCount * 6);
     for (let i = 0; i < rainCount; i++) {
       const rx = (Math.random() - 0.5) * 44;
@@ -44,7 +225,7 @@ export class AtmosphereSystem {
       const rz = (Math.random() - 0.5) * 44;
       const o = i * 6;
       rainPos[o] = rx; rainPos[o + 1] = ry; rainPos[o + 2] = rz;
-      rainPos[o + 3] = rx + 0.04; rainPos[o + 4] = ry - 0.68; rainPos[o + 5] = rz + 0.02;
+      rainPos[o + 3] = rx + 0.05; rainPos[o + 4] = ry - 0.72; rainPos[o + 5] = rz + 0.02;
     }
     const rainGeo = new THREE.BufferGeometry();
     rainGeo.setAttribute('position', new THREE.BufferAttribute(rainPos, 3));
@@ -53,7 +234,7 @@ export class AtmosphereSystem {
       new THREE.LineBasicMaterial({
         color: 0xd8e8f5,
         transparent: true,
-        opacity: 0.34,
+        opacity: 0.36,
         depthWrite: false,
       })
     );
@@ -127,61 +308,71 @@ export class AtmosphereSystem {
     this.applyMood(false);
   }
 
-  setEnvMap(kind, em) {
-    if (!em) return;
-    this.envMaps[kind] = em;
-    if ((kind === 'dusk') === this.isDusk) {
-      this.scene.background = em.bg;
-      this.scene.environment = em.env;
-      this.scene.environmentIntensity = this.isDusk ? 0.88 : 0.92;
-    }
-  }
-
   applyMood(dusk) {
     this.isDusk = dusk;
-    const em = dusk ? this.envMaps.dusk : this.envMaps.overcast;
-    if (em) {
-      this.scene.background = em.bg;
-      this.scene.environment = em.env;
-      this.scene.environmentIntensity = dusk ? 0.88 : 0.92;
-    } else {
-      this.scene.background = new THREE.Color(dusk ? 0x1b2235 : 0x9aa9b8);
-    }
+    this.scene.environment = dusk ? this.envMaps.dusk : this.envMaps.overcast;
+    this.scene.environmentIntensity = dusk ? 0.92 : 0.98;
+    this.scene.background = new THREE.Color(dusk ? 0x1e2538 : 0xa3b4c2);
 
     if (dusk) {
-      this.sun.color.setHex(0xffab66);
-      this.sun.intensity = 1.45;
-      this.sun.position.copy(u2t(-58, 22, -36));
-      this.hemi.color.setHex(0x6c80ad);
+      this.sun.color.setHex(0xffab62);
+      this.sun.intensity = 1.65;
+      this.sun.position.copy(u2t(-58, 17, -36));
+      this.hemi.color.setHex(0x6e82b4);
       this.hemi.groundColor.setHex(0x3a3228);
-      this.hemi.intensity = 0.92;
-      this.fog.color.setHex(0x3a3f54);
-      this.renderer.toneMappingExposure = 1.02;
-      this.oceanUniforms.uSunColor.value.setHex(0xffab66);
-      this.oceanUniforms.uSkyColor.value.setHex(0x464e70);
-      this.oceanUniforms.uDeepColor.value.setHex(0x071426);
-      this.oceanUniforms.uShallowColor.value.setHex(0x133340);
-      this.oceanUniforms.uFogColor.value.setHex(0x3a3f54);
+      this.hemi.intensity = 0.96;
+      this.fog.color.setHex(0x46455d);
+      this.renderer.toneMappingExposure = 1.04;
+
+      this.skyUniforms.uZenithColor.value.setHex(0x162448);
+      this.skyUniforms.uHorizonColor.value.setHex(0x564c6c);
+      this.skyUniforms.uSunColor.value.setHex(0xffb278);
+      this.skyUniforms.uGroundColor.value.setHex(0x111a2a);
+      this.skyUniforms.uCloudColor.value.setHex(0xb98a88);
+      this.skyUniforms.uCloudShadowColor.value.setHex(0x262944);
+      this.skyUniforms.uDuskMix.value = 1.0;
+
+      this.oceanUniforms.uSunColor.value.setHex(0xffb278);
+      this.oceanUniforms.uSkyColor.value.setHex(0x4d4d6d);
+      this.oceanUniforms.uDeepColor.value.setHex(0x071528);
+      this.oceanUniforms.uShallowColor.value.setHex(0x163846);
+      this.oceanUniforms.uFogColor.value.setHex(0x3f3e58);
+      this.fog.color.setHex(0x3f3e58);
     } else {
       this.sun.color.setHex(0xfff4e0);
       this.sun.intensity = 2.05;
       this.sun.position.copy(u2t(-28, 38, -32));
-      this.hemi.color.setHex(0xc8d8e6);
+      this.hemi.color.setHex(0xc8daea);
       this.hemi.groundColor.setHex(0x4a4d42);
-      this.hemi.intensity = 0.88;
-      this.fog.color.setHex(0x9aa8b4);
-      this.renderer.toneMappingExposure = 1.0;
-      this.oceanUniforms.uSunColor.value.setHex(0xfff4e0);
-      this.oceanUniforms.uSkyColor.value.setHex(0x8899a8);
-      this.oceanUniforms.uDeepColor.value.setHex(0x092434);
-      this.oceanUniforms.uShallowColor.value.setHex(0x1b565b);
-      this.oceanUniforms.uFogColor.value.setHex(0x9aa8b4);
-    }
-    this.oceanUniforms.uSunDir.value.copy(this.sun.position).normalize();
+      this.hemi.intensity = 0.94;
+      this.fog.color.setHex(0xaab8c4);
+      this.renderer.toneMappingExposure = 1.02;
 
-    const lampMul = dusk ? 1.0 : 0.08;
-    for (const l of this.lampLights) l.light.intensity = l.baseIntensity * lampMul;
-    for (const b of this.buildingLights) b.light.intensity = b.baseIntensity * (dusk ? 1.0 : 0.0);
+      this.skyUniforms.uZenithColor.value.setHex(0x3a628a);
+      this.skyUniforms.uHorizonColor.value.setHex(0xb3c2ce);
+      this.skyUniforms.uSunColor.value.setHex(0xfff2d8);
+      this.skyUniforms.uGroundColor.value.setHex(0x364956);
+      this.skyUniforms.uCloudColor.value.setHex(0xedf2f6);
+      this.skyUniforms.uCloudShadowColor.value.setHex(0x6b7c8e);
+      this.skyUniforms.uDuskMix.value = 0.0;
+
+      this.oceanUniforms.uSunColor.value.setHex(0xfff4e0);
+      this.oceanUniforms.uSkyColor.value.setHex(0x98aab8);
+      this.oceanUniforms.uDeepColor.value.setHex(0x092434);
+      this.oceanUniforms.uShallowColor.value.setHex(0x1b5c62);
+      this.oceanUniforms.uFogColor.value.setHex(0xaab8c4);
+    }
+
+    const sDir = this.sun.position.clone().normalize();
+    this.oceanUniforms.uSunDir.value.copy(sDir);
+    this.skyUniforms.uSunDir.value.copy(sDir);
+    if (this.roadUniforms) this.roadUniforms.uDusk.value = dusk ? 1.0 : 0.0;
+
+    for (const g of this.lampGlows) {
+      g.mat.opacity = dusk ? g.duskAlpha : g.dayAlpha;
+      g.obj.visible = g.mat.opacity > 0.01;
+    }
+
     this.fireflies.material.opacity = dusk ? 0.92 : 0.0;
     this.updateFogDensity();
   }
@@ -189,19 +380,103 @@ export class AtmosphereSystem {
   setRain(raining) {
     this.isRaining = raining;
     this.rainPoints.visible = raining;
+    this.skyUniforms.uRainMix.value = raining ? 1.0 : 0.0;
+    this.skyUniforms.uCloudCover.value = raining ? 0.84 : (this.isDusk ? 0.56 : 0.62);
+    if (this.roadUniforms) this.roadUniforms.uRain.value = raining ? 1.0 : 0.0;
+    if (this.windUniforms) this.windUniforms.uWindStrength.value = raining ? 0.95 : 0.38;
     this.updateFogDensity();
   }
 
   updateFogDensity() {
-    const base = this.isDusk ? 0.0058 : 0.0044;
-    const dens = base + (this.isRaining ? 0.0052 : 0.0);
+    const base = this.isDusk ? 0.0052 : 0.0039;
+    const dens = base + (this.isRaining ? 0.0046 : 0.0);
     this.fog.density = dens;
     this.oceanUniforms.uFogDensity.value = dens;
   }
 
-  update(dt, cameraPos, boatObj, buoyObj) {
+  updateLightPool(playerPos, ctx) {
+    if (!ctx) return;
+    const setLight = (i, pos, colorHex, intensity, distance) => {
+      const l = this.poolLights[i];
+      if (!l) return;
+      l.position.copy(pos);
+      l.color.setHex(colorHex);
+      l.intensity = intensity;
+      l.distance = distance;
+    };
+
+    const dusk = this.isDusk;
+    // Zone 1: Inside Marine Electrical School (classroom + workshop crisp natural + warm contrast!)
+    if (ctx.insideSchool && ctx.schoolPos) {
+      const sp = ctx.schoolPos;
+      setLight(0, { x: sp.x + 3.8, y: sp.y + 2.4, z: sp.z + 0.0 }, dusk ? 0x5d78a6 : 0xe4f1ff, dusk ? 3.5 : 14.0, 16.0);
+      setLight(1, { x: sp.x - 7.9, y: sp.y + 2.5, z: sp.z - 4.2 }, dusk ? 0x5d78a6 : 0xe4f1ff, dusk ? 3.5 : 14.0, 15.0);
+      setLight(2, { x: sp.x + 0.2, y: sp.y + 3.35, z: sp.z + 0.4 }, 0xfff1d8, dusk ? 22.0 : 12.5, 16.0);
+      setLight(3, { x: sp.x - 7.9, y: sp.y + 3.35, z: sp.z - 0.8 }, 0xfff1d8, dusk ? 24.0 : 14.0, 15.0);
+      return;
+    }
+
+    // Zone 2: Inside or right at Minato Shōten doorway
+    if (ctx.shopDoor) {
+      const sd = ctx.shopDoor;
+      if (Math.hypot(playerPos.x - sd.x, playerPos.z - sd.z) < 13.5 && playerPos.z <= sd.z + 2.4) {
+        const nk = ctx.shopNeko || sd;
+        setLight(0, { x: sd.x, y: 2.55, z: sd.z + 1.4 }, 0xffe0b2, dusk ? 13.0 : 6.0, 13.0);
+        setLight(1, { x: sd.x, y: 2.85, z: sd.z - 2.2 }, 0xfff2dc, 12.5, 13.0);
+        setLight(2, { x: nk.x - 1.2, y: 2.65, z: nk.z + 0.2 }, 0xfff0d4, 12.0, 12.0);
+        setLight(3, { x: sd.x + 0.6, y: 2.85, z: sd.z - 6.2 }, 0xfff0d8, 11.0, 13.0);
+        return;
+      }
+    }
+
+    // Zone 3: Inside or directly in front of R-WASH Coin Laundry
+    if (ctx.rwashCenter) {
+      const rw = ctx.rwashCenter;
+      if (Math.hypot(playerPos.x - rw.x, playerPos.z - rw.z) < 9.5) {
+        setLight(0, { x: rw.x, y: 2.45, z: rw.z - 1.6 }, 0xf0f7ff, 9.0, 12.0);
+        setLight(1, { x: rw.x, y: 2.45, z: rw.z + 1.4 }, 0xf0f7ff, 8.5, 12.0);
+        const vf = ctx.vendingFlash?.intensity ?? 2.2;
+        setLight(2, { x: 12.0, y: 1.55, z: -4.45 }, 0xeef6ff, dusk ? vf * 1.4 : vf * 0.7, 9.5);
+        setLight(3, { x: rw.x, y: 2.9, z: rw.z + 5.6 }, 0xffd08e, dusk ? 8.5 : 0.6, 16.0);
+        return;
+      }
+    }
+
+    // Zone 4: Outdoors — assign the 4 nearest active lamp/storefront anchors sorted by squared distance
+    const buf = this._sortedBuf;
+    buf.length = 0;
+    for (let i = 0; i < this.lampAnchors.length; i++) {
+      const a = this.lampAnchors[i];
+      let inten = dusk ? a.duskI : a.dayI;
+      if (a.isVending && ctx.vendingFlash) inten = Math.max(inten, ctx.vendingFlash.intensity);
+      if (inten <= 0.05) continue;
+      const dx = a.pos.x - playerPos.x;
+      const dz = a.pos.z - playerPos.z;
+      buf.push({ a, inten, d2: dx * dx + dz * dz });
+    }
+    buf.sort((p, q) => p.d2 - q.d2);
+    for (let i = 0; i < 4; i++) {
+      if (i < buf.length) {
+        const { a, inten } = buf[i];
+        setLight(i, a.pos, a.color, inten, a.distance);
+      } else {
+        this.poolLights[i].intensity = 0;
+      }
+    }
+  }
+
+  update(dt, cameraPos, boatObj, buoyObj, lightCtx = null) {
     this.time += dt;
     this.oceanUniforms.uTime.value = this.time;
+    this.skyUniforms.uTime.value = this.time;
+    if (this.roadUniforms) this.roadUniforms.uTime.value = this.time;
+    if (this.windUniforms) this.windUniforms.uTime.value = this.time;
+
+    // Keep procedural sky dome centered on camera XZ
+    this.skyDome.position.set(cameraPos.x, 0, cameraPos.z);
+
+    // Update fixed 4-light pool with zero allocations/recompiles
+    this.updateLightPool(cameraPos, lightCtx);
 
     // Gentle wave bobbing on 第三港丸 & channel buoy
     if (boatObj) {
@@ -215,7 +490,7 @@ export class AtmosphereSystem {
       buoyObj.rotation.z = THREE.MathUtils.degToRad(Math.cos(this.time * 0.95) * 4.8);
     }
 
-    // Rain falling relative to player camera (LineSegments pairs!)
+    // Rain falling relative to player camera
     if (this.isRaining) {
       const pos = this.rainPoints.geometry.attributes.position;
       const arr = pos.array;
@@ -227,10 +502,10 @@ export class AtmosphereSystem {
           y = cameraPos.y + 14 + Math.random() * 6;
           const rz = cameraPos.z + (Math.random() - 0.5) * 40;
           arr[i] = rx; arr[i + 2] = rz;
-          arr[i + 3] = rx + 0.04; arr[i + 5] = rz + 0.02;
+          arr[i + 3] = rx + 0.05; arr[i + 5] = rz + 0.02;
         }
         arr[i + 1] = y;
-        arr[i + 4] = y - 0.68;
+        arr[i + 4] = y - 0.72;
       }
       pos.needsUpdate = true;
     }
