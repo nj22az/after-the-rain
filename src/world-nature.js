@@ -208,8 +208,8 @@ export async function loadNatureAndProps(scene, gltfLoader, mats, colliders, int
     }
   }
 
-  // Street & harbour dressing props
-  placeGrounded(coveredCar, 'Parked_CoveredCar', -30.1, 0.08, 11.2, 0, 1.0, true);
+  // Street & harbour dressing props (Parked_CoveredCar moved behind alley so W2 School <-> Warehouse alley stays open!)
+  placeGrounded(coveredCar, 'Parked_CoveredCar', -30.1, 0.08, 22.0, 0, 1.0, true);
   placeGrounded(hydrant, 'FireHydrant_W', -8.4, 0.08, 2.55, 0, 0.95);
   placeGrounded(hydrant, 'FireHydrant_E', 17.8, 0.08, 2.55, 180, 0.95);
   placeGrounded(gen, 'Coop_Generator', 14.6, 0.08, 7.6, 16, 1.0, true);
@@ -227,23 +227,23 @@ export async function loadNatureAndProps(scene, gltfLoader, mats, colliders, int
   placeGrounded(jGreen, 'Fuel_Jerrycan_Green', 8.08, 0.14, -6.82, 12, 1.0);
   placeGrounded(barrel, 'Fuel_OilDrum', 8.85, 0.06, -7.05, 35, 1.0);
 
-  // Ferry Waiting Shelter bench + Doraemon Empty Lot bench & clutter
+  // Ferry Waiting Shelter bench + relocated Doraemon Empty Lot bench & clutter (+83.8, +0.4)
   placeGrounded(bench, 'Shelter_WaitingBench', -5.55, 0.06, -13.8, 90, 1.45);
-  const akBench = placeGrounded(bench, 'Akichi_Bench', -34.4, 0.11, 9.5, -90, 1.40, true);
+  const akBench = placeGrounded(bench, 'Akichi_Bench', -34.4 + 83.8, 0.11, 9.5 + 0.4, -90, 1.40, true);
   if (akBench) {
     interactables.push({
       id: 'Akichi_Bench',
       kind: 'sit',
       prompt: 'Sit by the pipes (空き地)',
-      pos: u2t(-34.4, 0.7, 9.5),
-      lookTarget: u2t(-40.8, 1.35, 12.4),
+      pos: u2t(-34.4 + 83.8, 0.7, 9.5 + 0.4),
+      lookTarget: u2t(-40.8 + 83.8, 1.35, 12.4 + 0.4),
       range: 2.8,
     });
   }
-  placeGrounded(tyre, 'Akichi_Tyre_1', -44.6, 0.11, 14.3, 18, 1.05);
-  placeGrounded(tyre, 'Akichi_Tyre_2', -44.1, 0.11, 13.7, -34, 1.05);
-  placeGrounded(crate, 'Akichi_Crate', -34.5, 0.11, 14.8, 14, 1.25, true);
-  placeGrounded(barrel, 'Akichi_Drum', -45.0, 0.11, 15.3, 28, 1.0, true);
+  placeGrounded(tyre, 'Akichi_Tyre_1', -44.6 + 83.8, 0.11, 14.3 + 0.4, 18, 1.05);
+  placeGrounded(tyre, 'Akichi_Tyre_2', -44.1 + 83.8, 0.11, 13.7 + 0.4, -34, 1.05);
+  placeGrounded(crate, 'Akichi_Crate', -34.5 + 83.8, 0.11, 14.8 + 0.4, 14, 1.25, true);
+  placeGrounded(barrel, 'Akichi_Drum', -45.0 + 83.8, 0.11, 15.3 + 0.4, 28, 1.0, true);
 
   // Batch 2: Coastal Cliffs, Rocks & Instanced PolyHaven Forest (drawn in minimal WebGL draw calls!)
   onStatus?.('Planting coastal forest & headlands…');
@@ -274,14 +274,17 @@ export async function loadNatureAndProps(scene, gltfLoader, mats, colliders, int
 
   // Corner & Empty Lot ferns/shrubs/stones
   placeGrounded(shrubA, 'CornerShrub_ShopW', -8.4, 0.08, 4.6, 24, 0.85);
+  // Real PolyHaven shrubs inside Marine Electrical School front planter boxes (NO sphere placeholders!)
+  placeGrounded(shrubA, 'School_Planter_W', -38.95, 0.56, 5.78, 32, 0.52);
+  placeGrounded(shrubB, 'School_Planter_E', -34.05, 0.56, 5.78, 128, 0.50);
   placeGrounded(shrubB, 'CornerShrub_RWashE', 10.6, 0.08, 12.2, 112, 0.78);
   placeGrounded(fernB, 'CornerFern_Shop', -7.4, 0.08, 4.4, 45, 1.55);
-  placeGrounded(shrubA, 'Akichi_Shrub_NW', -44.9, 0.11, 15.6, 35, 1.15);
-  placeGrounded(shrubB, 'Akichi_Shrub_NE', -34.1, 0.11, 15.4, 140, 1.10);
-  placeGrounded(fernB, 'Akichi_Fern_Pipe1', -38.9, 0.11, 13.6, 48, 1.85);
-  placeGrounded(fernB, 'Akichi_Fern_Pipe2', -43.0, 0.11, 12.1, 172, 1.75);
-  placeAbs(moss1, 'Akichi_Rock_1', -42.8, 0.03, 13.8, 25, 0.55);
-  placeAbs(moss2, 'Akichi_Rock_2', -38.4, 0.03, 14.4, 115, 0.48);
+  placeGrounded(shrubA, 'Akichi_Shrub_NW', -44.9 + 83.8, 0.11, 15.6 + 0.4, 35, 1.15);
+  placeGrounded(shrubB, 'Akichi_Shrub_NE', -34.1 + 83.8, 0.11, 15.4 + 0.4, 140, 1.10);
+  placeGrounded(fernB, 'Akichi_Fern_Pipe1', -38.9 + 83.8, 0.11, 13.6 + 0.4, 48, 1.85);
+  placeGrounded(fernB, 'Akichi_Fern_Pipe2', -43.0 + 83.8, 0.11, 12.1 + 0.4, 172, 1.75);
+  placeAbs(moss1, 'Akichi_Rock_1', -42.8 + 83.8, 0.03, 13.8 + 0.4, 25, 0.55);
+  placeAbs(moss2, 'Akichi_Rock_2', -38.4 + 83.8, 0.03, 14.4 + 0.4, 115, 0.48);
 
   // Normalize tree prototypes and scatter via THREE.InstancedMesh (~190 crisp trees -> lush + mobile-fast!)
   const treeDefs = [

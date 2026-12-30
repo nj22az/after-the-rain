@@ -6,6 +6,7 @@ import { createMaterialLibrary, loadEnvironmentMaps } from './materials.js';
 import { buildTerrainAndRoads } from './world-terrain.js';
 import { buildHarbourInfrastructure, loadHeroAssets } from './world-buildings.js';
 import { loadNatureAndProps } from './world-nature.js';
+import { MarineElectricalSchool } from './world-school.js';
 import { loadLivingActors } from './actors.js';
 import { AtmosphereSystem } from './atmosphere.js';
 import { PlayerController } from './player.js';
@@ -112,6 +113,7 @@ let atmosphere = null;
 let player = null;
 let boatObj = null;
 let buoyObj = null;
+let school = null;
 let actors = [];
 let subTimeout = null;
 let activeDialogueActor = null;
@@ -139,6 +141,11 @@ function openDialogue(it) {
     audio.playOne('vending_dispense', 0.28);
     const pick = it.items[Math.floor(Math.random() * it.items.length)];
     showSubtitle(`Purchased ${pick} — *clunk!*`, 3.0);
+    return;
+  }
+  if (it.kind === 'custom' && typeof it.onInteract === 'function') {
+    audio.playOne('dialogue_blip', 0.18);
+    it.onInteract();
     return;
   }
   if (it.kind === 'sit') {
@@ -216,6 +223,7 @@ if (joyBase && joyKnob) {
 document.getElementById('btn-dusk')?.addEventListener('click', () => {
   if (!atmosphere) return;
   atmosphere.applyMood(!atmosphere.isDusk);
+  school?.setDusk(atmosphere.isDusk);
   syncAudioMood();
   showSubtitle(atmosphere.isDusk ? 'Golden Coastal Dusk' : 'Overcast After-Rain', 2.0);
 });
@@ -244,15 +252,33 @@ async function boot() {
     loadEnvironmentMaps(renderer),
   ]);
 
-  // Phase 1: Instant terrain, ocean, wharf, seawall, procedural Warehouse & Co-op, Empty Lot fence!
+  // Phase 1: Instant terrain, ocean, wharf, seawall, procedural Warehouse, Co-op, School exterior & relocated Empty Lot!
   const { oceanUniforms } = buildTerrainAndRoads(scene, mats);
   buildHarbourInfrastructure(scene, mats, colliders, lampLights, buildingLights);
+  school = new MarineElectricalSchool(scene, gltfLoader, mats, colliders, interactables, lampLights, buildingLights, {
+    onStatus: setStatus,
+    onSubtitle: showSubtitle,
+    onLoaded: (s) => {
+      // Update warp 7 to exact authored Classroom_Safe_Spawn world position
+      if (player && player.warps[6]) {
+        player.warps[6].pos.copy(s.anchors.spawn);
+      }
+      if (loadPill && loadDone) loadPill.classList.add('done');
+    },
+  });
   atmosphere = new AtmosphereSystem(scene, renderer, envMaps, oceanUniforms, lampLights, buildingLights);
 
   player = new PlayerController(camera, canvas, colliders, interactables, {
     onUserInteract: () => audio.ensure(),
+    onBeforeWarp: (idx) => {
+      if (idx === 6 && school && !school.interiorLoaded) {
+        if (loadPill) loadPill.classList.remove('done');
+        school.ensureInteriorLoaded();
+      }
+    },
     onToggleDusk: () => {
       atmosphere.applyMood(!atmosphere.isDusk);
+      school?.setDusk(atmosphere.isDusk);
       syncAudioMood();
       showSubtitle(atmosphere.isDusk ? 'Golden Coastal Dusk' : 'Overcast After-Rain', 2.0);
     },
@@ -285,6 +311,7 @@ async function boot() {
     const elapsed = clock.elapsedTime;
     player.update(dt, elapsed);
     atmosphere.update(dt, player.pos, boatObj, buoyObj);
+    school?.update(dt, player.pos);
     for (const a of actors) {
       a.update(dt, player.pos, atmosphere.isRaining, (sfx, vol) => audio.playOne(sfx, vol));
     }
@@ -306,7 +333,7 @@ async function boot() {
   atmosphere.applyMood(atmosphere.isDusk);
   loadDone = true;
   if (loadPill) loadPill.classList.add('done');
-  showSubtitle('Drag to look · WASD walk · E interact · L dusk · R rain · 1–6 jump', 4.5);
+  showSubtitle('Drag to look · WASD walk · E interact · L dusk · R rain · 1–7 jump', 4.5);
 }
 
 // Debug inspection hook for visual QA verification
@@ -324,8 +351,25 @@ window.__ATR_DEBUG = {
     player.setPose(p, yaw, pitch);
     renderer.render(scene, camera);
   },
-  setDusk: (v) => { atmosphere?.applyMood(Boolean(v)); renderer.render(scene, camera); },
+  setDusk: (v) => { atmosphere?.applyMood(Boolean(v)); school?.setDusk(Boolean(v)); renderer.render(scene, camera); },
   setRain: (v) => { atmosphere?.setRain(Boolean(v)); renderer.render(scene, camera); },
+  loadSchool: () => school ? school.ensureInteriorLoaded() : Promise.resolve(false),
+  toggleWorkshopDoor: () => school ? school.toggleWorkshopDoor() : null,
+  inspectSimMeter: (id = 'meter') => school ? school.inspectSimBench(id) : null,
+  getSchoolState: () => school ? school.getState() : null,
+  getPlayerPos: () => player ? [player.pos.x, player.pos.y, player.pos.z] : null,
+  movePlayer: (ux, uy, uz, yawDeg, pitchDeg = -2) => {
+    if (!player) return;
+    player.setPose(u2t(ux, uy, uz), uYaw(yawDeg), THREE.MathUtils.degToRad(pitchDeg));
+    school?.update(0.016, player.pos);
+    renderer.render(scene, camera);
+  },
+  checkCollision: (fromX, fromZ, toX, toZ, y = 0.12) => {
+    if (!player) return null;
+    player.pos.set(fromX, y + player.eyeHeight, fromZ);
+    const r = player.resolveHorizontalCollisions(toX, toZ);
+    return { x: r.x, z: r.z, blocked: Math.hypot(r.x - toX, r.z - toZ) > 0.05 };
+  },
   getActorInfo: () => actors.map((a) => ({
     name: a.name,
     pos: [a.root.position.x, a.root.position.y, a.root.position.z],

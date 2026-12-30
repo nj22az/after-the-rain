@@ -573,17 +573,19 @@ export function buildHarbourInfrastructure(scene, mats, colliders, lampLights, b
   wRail.rotation.y = Math.PI / 2;
   root.add(wRail);
 
-  // 9. Doraemon Empty Lot (空き地 / Akichi) structural earth slab, fence, sign & curbs
+  // 9. Doraemon Empty Lot (空き地 / Akichi) relocated intact (+83.8, +0.4) to East Waterfront parcel X[+37.6..+51.0], uZ[+4.2..+17.0]
+  const akDx = 83.8;
+  const akDz = 0.4;
   const ak = new THREE.Group();
   ak.name = 'Doraemon_Akichi_EmptyLot';
   const yLot = 0.11;
-  ak.add(makeBoxU(13.4, 0.22, 12.8, -39.5, yLot - 0.11, 10.2, mats.akichiEarth, 'Akichi_Earth_Ground', false, true));
-  ak.add(makeBoxU(4.1, 0.14, 0.22, -44.15, yLot + 0.04, 3.82, mats.concreteWall));
-  ak.add(makeBoxU(3.8, 0.14, 0.22, -34.70, yLot + 0.04, 3.82, mats.concreteWall));
+  ak.add(makeBoxU(13.4, 0.22, 12.8, -39.5 + akDx, yLot - 0.11, 10.2 + akDz, mats.akichiEarth, 'Akichi_Earth_Ground', false, true));
+  ak.add(makeBoxU(4.1, 0.14, 0.22, -44.15 + akDx, yLot + 0.04, 3.82 + akDz, mats.concreteWall));
+  ak.add(makeBoxU(3.8, 0.14, 0.22, -34.70 + akDx, yLot + 0.04, 3.82 + akDz, mats.concreteWall));
 
   const addFenceRun = (ax, az, bx, bz) => {
-    const a = u2t(ax, yLot, az);
-    const b = u2t(bx, yLot, bz);
+    const a = u2t(ax + akDx, yLot, az + akDz);
+    const b = u2t(bx + akDx, yLot, bz + akDz);
     const diff = new THREE.Vector3().subVectors(b, a);
     const len = diff.length();
     const yaw = Math.atan2(diff.x, diff.z);
@@ -602,7 +604,16 @@ export function buildHarbourInfrastructure(scene, mats, colliders, lampLights, b
       rail.rotation.y = yaw;
       ak.add(rail);
     }
-    addWallColliderU(colliders, 'Akichi_Fence', Math.min(ax, bx) - 0.12, Math.max(ax, bx) + 0.12, yLot, yLot + 1.3, Math.min(az, bz) - 0.12, Math.max(az, bz) + 0.12);
+    addWallColliderU(
+      colliders,
+      'Akichi_Fence',
+      Math.min(ax, bx) + akDx - 0.12,
+      Math.max(ax, bx) + akDx + 0.12,
+      yLot,
+      yLot + 1.3,
+      Math.min(az, bz) + akDz - 0.12,
+      Math.max(az, bz) + akDz + 0.12
+    );
   };
   addFenceRun(-46.1, 3.9, -46.1, 16.5);
   addFenceRun(-46.1, 16.5, -32.9, 16.5);
@@ -611,8 +622,8 @@ export function buildHarbourInfrastructure(scene, mats, colliders, lampLights, b
   addFenceRun(-36.5, 3.9, -32.9, 3.9);
 
   // Framed 空き地 signboard
-  const sx = -42.45;
-  const sz = 3.82;
+  const sx = -42.45 + akDx;
+  const sz = 3.82 + akDz;
   ak.add(makeBoxU(0.07, 1.80, 0.07, sx - 0.62, yLot + 0.90, sz, mats.oldSteel));
   ak.add(makeBoxU(0.07, 1.80, 0.07, sx + 0.62, yLot + 0.90, sz, mats.oldSteel));
   ak.add(makeBoxU(1.56, 0.80, 0.06, sx, yLot + 1.48, sz, mats.oldSteel));
@@ -764,7 +775,7 @@ export async function loadHeroAssets(scene, gltfLoader, mats, colliders, interac
     const dk = dokanG.scene;
     dk.name = 'Dokan_Concrete_Pipes';
     enhanceGltfMaterials(dk, 'dokan');
-    dk.position.copy(u2t(-40.8, 0.11, 12.4));
+    dk.position.copy(u2t(-40.8 + 83.8, 0.11, 12.4 + 0.4));
     dk.rotation.y = uYaw(22);
     scene.add(dk);
     dk.updateMatrixWorld(true);

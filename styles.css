@@ -179,6 +179,15 @@ html, body {
 }
 .hud-btn:hover { background: rgba(255, 255, 255, 0.16); }
 
+@media (max-width: 520px) {
+  .hud-bar { gap: 4px; width: 96vw; flex-wrap: nowrap; overflow-x: auto; justify-content: flex-start; padding-bottom: 2px; -webkit-overflow-scrolling: touch; }
+  .hud-group { padding: 3px; gap: 2px; flex-wrap: nowrap; flex-shrink: 0; }
+  .hud-btn { font-size: 11px; padding: 6px 8px; }
+  .touch-joystick { bottom: 86px; left: 16px; width: 82px; height: 82px; }
+  #interact-prompt { bottom: 186px; font-size: 12px; }
+  #subtitle-bar { bottom: 182px; left: 56%; max-width: 68vw; font-size: 11.5px; padding: 6px 12px; }
+}
+
 .touch-joystick {
   display: none;
   position: fixed;

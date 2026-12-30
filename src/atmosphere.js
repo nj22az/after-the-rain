@@ -65,7 +65,7 @@ export class AtmosphereSystem {
     const ffCount = 28;
     const ffPos = new Float32Array(ffCount * 3);
     this.ffSeeds = [];
-    const ffCenter = u2t(-40.2, 1.35, 11.8);
+    const ffCenter = u2t(43.6, 1.35, 12.2);
     for (let i = 0; i < ffCount; i++) {
       const s = {
         bx: ffCenter.x + (Math.random() - 0.5) * 9.5,

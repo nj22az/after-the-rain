@@ -41,7 +41,8 @@ export class PlayerController {
       { pos: u2t(8.0, 0.18, 5.8), yaw: uYaw(0), label: 'R-WASH Laundry' },
       { pos: u2t(25.5, 0.12, 4.2), yaw: uYaw(18), label: 'Fisheries Co-op' },
       { pos: u2t(-2.6, 0.12, -21.0), yaw: uYaw(16), label: 'Arrival Boat Quay' },
-      { pos: u2t(-39.0, 0.12, 2.2), yaw: uYaw(0), label: 'Empty Lot (空き地)' },
+      { pos: u2t(44.3, 0.12, 2.4), yaw: uYaw(0), label: 'Empty Lot (空き地)' },
+      { pos: new THREE.Vector3(-36.50, 0.13, -7.25), yaw: 0, label: 'Marine Electrical School' },
     ];
 
     this.bindEvents();
@@ -59,7 +60,7 @@ export class PlayerController {
       if (e.code === 'Escape') this.cb.onCloseDialogue?.();
       if (e.code.startsWith('Digit')) {
         const n = parseInt(e.code.slice(5), 10);
-        if (n >= 1 && n <= 6) this.warpTo(n - 1);
+        if (n >= 1 && n <= 7) this.warpTo(n - 1);
       }
     });
     window.addEventListener('keyup', (e) => this.keys.delete(e.code));
@@ -122,6 +123,7 @@ export class PlayerController {
   warpTo(index) {
     const w = this.warps[index];
     if (!w) return;
+    this.cb.onBeforeWarp?.(index);
     this.pos.set(w.pos.x, w.pos.y + this.eyeHeight, w.pos.z);
     this.yaw = w.yaw;
     this.pitch = -0.02;
@@ -150,7 +152,10 @@ export class PlayerController {
       return THREE.MathUtils.lerp(0.06, -0.52, (tx - 0.8) / 1.1);
     }
     if (uz <= -8.5) return 0.06;
-    if (tx >= -46.2 && tx <= -32.8 && uz >= 3.8 && uz <= 16.6) return 0.11;
+    // Relocated Empty Lot (空き地) on East parcel X[37.6..51.0], uZ[4.2..17.0]
+    if (tx >= 37.6 && tx <= 51.0 && uz >= 4.2 && uz <= 17.0) return 0.11;
+    // Marine Electrical School interior floor (W2: X[-48.05..-31.34], uZ[6.22..17.58])
+    if (tx >= -48.05 && tx <= -31.34 && uz >= 6.22 && uz <= 17.58) return 0.12;
     if (uz >= 2.2) return 0.08;
     return 0.03;
   }
@@ -231,8 +236,9 @@ export class PlayerController {
         this.stepTimer -= dt * (sprint > 1 ? 1.45 : 1.0);
         if (this.stepTimer <= 0) {
           this.stepTimer = 0.46;
-          const insideWood = this.pos.x >= -7.2 && this.pos.x <= 0.8 && -this.pos.z >= 5.2 && -this.pos.z <= 14.5;
-          this.cb.onFootstep?.(insideWood);
+          const insideShop = this.pos.x >= -7.2 && this.pos.x <= 0.8 && -this.pos.z >= 5.2 && -this.pos.z <= 14.5;
+          const insideSchool = this.pos.x >= -48.05 && this.pos.x <= -31.34 && -this.pos.z >= 6.22 && -this.pos.z <= 17.58;
+          this.cb.onFootstep?.(insideShop || insideSchool);
         }
       }
     }
