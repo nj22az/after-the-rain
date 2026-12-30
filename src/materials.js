@@ -370,13 +370,13 @@ export async function createMaterialLibrary(renderer) {
     loadTex('./assets/textures/env/terrain_grass_nor.webp', false, 26, 26),
     loadTex('./assets/textures/env/terrain_cliff_diff.webp', true, 20, 20),
     loadTex('./assets/textures/env/terrain_cliff_nor.webp', false, 20, 20),
-    loadClampTex('./assets/textures/signs/harbour_coop_sign.png', true),
+    loadClampTex('./assets/textures/signs/harbour_coop_sign.webp', true),
     loadClampTex('./assets/textures/signs/ferry_quay_sign.png', true),
     loadClampTex('./assets/textures/signs/fuel_berth_sign.png', true),
     loadClampTex('./assets/textures/signs/akichi_lot_sign.png', true),
     loadClampTex('./assets/textures/decals/decal_puddle_mask.png', true),
     loadClampTex('./assets/textures/decals/decal_asphalt_crack.png', true),
-    loadClampTex('./assets/textures/decals/decal_grime_strip.png', true),
+    loadClampTex('./assets/textures/decals/decal_grime_strip.webp', true),
   ]);
 
   const brick = makeBrickPBR(maxAniso);
@@ -605,32 +605,57 @@ export async function createMaterialLibrary(renderer) {
   };
 }
 
-export async function loadEnvironmentMaps(renderer) {
-  const pmrem = new THREE.PMREMGenerator(renderer);
-  pmrem.compileEquirectangularShader();
-  const rgbe = new RGBELoader();
+const _envCache = { overcast: null, dusk: null, overcastP: null, duskP: null };
 
-  const loadOne = (url) =>
-    new Promise((resolve) => {
-      rgbe.load(
-        url,
-        (tex) => {
-          const rt = pmrem.fromEquirectangular(tex);
-          resolve({ bg: tex, env: rt.texture });
-        },
-        undefined,
-        (err) => {
-          console.warn('[ATR-ENV] HDR load failed:', url, err);
-          resolve(null);
-        }
-      );
+function loadHdrEnv(renderer, url) {
+  return new Promise((resolve) => {
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    pmrem.compileEquirectangularShader();
+    const rgbe = new RGBELoader();
+    rgbe.load(
+      url,
+      (tex) => {
+        const rt = pmrem.fromEquirectangular(tex);
+        pmrem.dispose();
+        resolve({ bg: tex, env: rt.texture });
+      },
+      undefined,
+      (err) => {
+        pmrem.dispose();
+        console.warn('[ATR-ENV] HDR load failed:', url, err);
+        resolve(null);
+      }
+    );
+  });
+}
+
+export function loadOvercastEnvMap(renderer) {
+  if (_envCache.overcast) return Promise.resolve(_envCache.overcast);
+  if (!_envCache.overcastP) {
+    _envCache.overcastP = loadHdrEnv(renderer, './assets/textures/env/sky_overcast_1k.hdr').then((em) => {
+      _envCache.overcast = em;
+      return em;
     });
+  }
+  return _envCache.overcastP;
+}
 
+export function loadDuskEnvMap(renderer) {
+  if (_envCache.dusk) return Promise.resolve(_envCache.dusk);
+  if (!_envCache.duskP) {
+    _envCache.duskP = loadHdrEnv(renderer, './assets/textures/env/sky_dusk_1k.hdr').then((em) => {
+      _envCache.dusk = em;
+      return em;
+    });
+  }
+  return _envCache.duskP;
+}
+
+export async function loadEnvironmentMaps(renderer) {
   const [overcast, dusk] = await Promise.all([
-    loadOne('./assets/textures/env/sky_overcast_1k.hdr'),
-    loadOne('./assets/textures/env/sky_dusk_1k.hdr'),
+    loadOvercastEnvMap(renderer),
+    loadDuskEnvMap(renderer),
   ]);
-  pmrem.dispose();
   return { overcast, dusk };
 }
 

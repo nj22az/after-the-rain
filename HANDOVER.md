@@ -1,15 +1,22 @@
-# Handover — After the Rain (`R03b-Touch-Gate`, Three.js r179)
+# Handover — After the Rain (`R04b-FastBoot`, Three.js r179)
 
 - **Date:** 30 December 2026
-- **Promoted Source Revision:** `/Volumes/Development/Builds/AfterTheRain/ThreeJS-Coastal-Island-R03b-Touch-Gate/app/` (exact 6 app source files promoted verbatim: `index.html`, `styles.css`, `src/main.js`, `src/player.js`, `src/world-nature.js`, `src/world-school.js`).
-- **Rollback Reference:** `archive/threejs-r02-school` / tag `v4-threejs-r02-school` (`5b5d6e1`, `R02-School`).
-- **V4.1 School Asset (unchanged):** `assets/models/marine_electrical_school_v4_1.glb` (`17,352,560` B, SHA-256 `4ffa80b36d6c5c7d4a76620307b33328ba9993f5e2e897c40590810aae19ee8c`, 171 draw calls, 359,495 tris, 0 Khronos validator errors/warnings).
-- **W2 Placement (unchanged):** Three.js `(-36.50, 0.12, -11.90)` (`uX = -36.50, Y = +0.12, uZ = +11.90`), exterior bounds `X[-48.05, -31.34]`, `uZ[+6.22, +17.58]`, relocated `Doraemon_Akichi_EmptyLot` at `X[+37.6, +51.0], uZ[+4.2, +17.0]`.
-- **Changes vs. R02 (`5b5d6e1`):**
-  - **School visual/performance polish (from R03):** Fair-faced concrete panel PBR, standing-seam fjord-blue fascia, bolted steel canopy (ledger, purlins, pin-to-pin diagonal struts on wall gussets & canopy clevises), recessed multi-part South windows, brushed-steel signboard + wash light, tactile brass step nosing, flanged handrails, bulkhead sconces, zero-cost indoor contact-shadow decals, spatially chunked forest + indoor occlusion culling (restores street assets on exit), and mobile DPR cap `1.25`.
-  - **Touch-gate & sill clearance (R03b):** Accessible tappable `<button type="button" id="interact-prompt" aria-live="polite">` (`>=44px` height, `pointer-events: auto` when shown, `stopPropagation` from camera drag), live prompt-text refresh via `activePromptText` + `syncPrompt()` (retaining desktop `KeyE`), mobile separation of `#interact-prompt` / `#subtitle-bar` / `#touch-joystick`, and `0.25 m` South Window 2 shift (`-5.95 → -6.20`, `0.19 m` sill-to-sill gap, `0.02 m` clear of `-4.75` pilaster).
-- **QA Verification (pre-promotion):**
-  - Tested in **Chrome touch emulation (`390×844`, `isMobile: true`, `hasTouch: true`, Metal WebGL2)** — **NOT a physical iPhone** (no physical iPhone FPS claimed).
-  - Pure touch-only checks passed (`0` console/page errors, `0` failed requests): cold `7 School` tap while GLB unloaded, oak door close (`-89.8°`) / live prompt update / closed-door block / reopen (`82.9°`), `SIM24V_TP6` scenery-only inspection, and walk back out to Main Street restoring town visibility. Desktop `KeyE` regression PASS.
-- **Archives Preserved:** `archive/threejs-r02-school` (`v4-threejs-r02-school`), `archive/threejs-r01-pre-school` (`v3-threejs-r01-pre-school`), `archive/unity-webgl-pass14` (`v2-unity-webgl-pass14`), `archive/threejs-demo` (`v1-threejs-demo-retired`).
-- **Scope Preserved:** Zero private teaching/research materials, zero raw paid Asset Store assets, zero Neil/Ruth avatar replacements, no broader map changes.
+- **Promoted Source Revision:** `/Volumes/Development/Builds/AfterTheRain/ThreeJS-Coastal-Island-R04b-FastBoot/app/`
+- **Rollback Reference:** `archive/threejs-r03b-touch-gate` / tag `v5-threejs-r03b-touch-gate` (`636a8c8`, `R03b-Touch-Gate`).
+- **Locked Assets Unchanged:**
+  - `assets/models/marine_electrical_school_v4_1.glb`: `17,352,560` B, SHA-256 `4ffa80b36d6c5c7d4a76620307b33328ba9993f5e2e897c40590810aae19ee8c`.
+  - `thuan.glb`, `ruta.glb`, and all 6 PolyHaven hillside tree GLBs byte-for-byte identical.
+- **What Changed vs. R03b (`636a8c8`):**
+  - **Storefronts face the dock:** Rotated both `Minato_Shoten_Hero` (`shop_exterior.glb` + `shop_interior.glb`) and `R_WASH_CoinLaundry` (`rwash.glb`) from `uYaw(180)` to `0` so both open directly South onto Main Street & the Arrival Boat Quay; updated Thuan's 5 interior stations, `1 Shop` warp, shop lighting, and doorway chime to match.
+  - **Split Minato Shōten (same lazy pattern as School):** `shop_exterior.glb` (`4.83 MB`, watertight shell/roof/awning/sign/`みかん` crate) boots immediately; `shop_interior.glb` (`11.53 MB`, stocked shelves/labels/counter/Maneki Neko) + `thuan.glb` (`4.85 MB`) stream lazily on approach (`< 18 m` post-boot), `1 Shop` warp, or silent background prefetch (`1.5 s` after `loadDone`).
+  - **Asset optimization:** `chisum.glb` (`2.78 → 0.84 MB`, invisible interior removed offshore), `rwash.glb` (`1.60 → 0.85 MB`), `harbour_coop_sign` & `decal_grime_strip` (`963 KB PNG → 301 KB WebP`).
+  - **Zero-waterfall parallel streaming:** `<link rel="modulepreload">` for Three.js/GLTFLoader/Meshopt, instant Frame 1 without blocking on HDRIs, lazy/idle-prefetched `sky_dusk_1k.hdr`, concurrent harbour/nature/ruta/shop-exterior waves.
+- **Measured A/B Load Benchmark (`R03b` vs. `R04b`, Chrome Metal WebGL2, cache disabled):**
+  - Startup transfer: `65.93 MB → 31.82 MB` (**−51.7%**)
+  - HTTP requests: `586 → 303` (**−48.3%**)
+  - Main Street draw calls: `4,803 → 2,157` (**−55.1%**)
+  - Unthrottled local load: `6.36 s → 3.53 s` (1st frame `0.85 s`)
+  - Simulated `20 Mbps / 40 ms` load: `30.31 s → 14.82 s` (**2.05× faster**, 1st frame `3.31 s`)
+  - Console/page/HTTP errors: `0 / 0 / 0`
+- **Archives Preserved:** `archive/threejs-r03b-touch-gate` (`v5`), `archive/threejs-r02-school` (`v4`), `archive/threejs-r01-pre-school` (`v3`), `archive/unity-webgl-pass14` (`v2`), `archive/threejs-demo` (`v1`).
+- **Scope Preserved:** Zero private teaching/research materials, zero raw paid assets, zero avatar substitutions, no claim of physical iPhone FPS (mobile checks run in Chrome touch emulation `390×844`).

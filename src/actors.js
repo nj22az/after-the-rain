@@ -345,100 +345,113 @@ function lerpAngle(a, b, t) {
   return a + wrapAngle(b - a) * t;
 }
 
-export async function loadLivingActors(scene, gltfLoader, floorY, nekoCenter, nekoFrontDir, vendingGlowLight, interactables) {
-  const loadG = (url) =>
-    new Promise((resolve) => {
-      gltfLoader.load(url, (g) => resolve(g), undefined, () => resolve(null));
-    });
+export function loadThuanGltf(gltfLoader) {
+  return new Promise((resolve) => {
+    gltfLoader.load('./assets/models/thuan.glb', (g) => resolve(g), undefined, () => resolve(null));
+  });
+}
 
-  const [thuanG, rutaG] = await Promise.all([
-    loadG('./assets/models/thuan.glb'),
-    loadG('./assets/models/ruta.glb'),
-  ]);
-
-  const actors = [];
+export function placeThuanActor(scene, thuanG, floorY, nekoCenter, nekoFrontDir, doorCenter, interactables) {
+  if (!thuanG) return null;
+  // Counter sits along East wall facing West (-X); sideDir = (0,1,0) × (-1,0,0) = +Z (South toward doorway)
   const sideDir = new THREE.Vector3().crossVectors(new THREE.Vector3(0, 1, 0), nekoFrontDir).normalize();
+  const tStart = new THREE.Vector3(nekoCenter.x, floorY, nekoCenter.z)
+    .addScaledVector(nekoFrontDir, -0.88)
+    .addScaledVector(sideDir, -0.22);
+  const atShop = (fwdOff, sideOff) =>
+    new THREE.Vector3(nekoCenter.x, floorY, nekoCenter.z)
+      .addScaledVector(nekoFrontDir, fwdOff)
+      .addScaledVector(sideDir, sideOff);
 
-  if (thuanG) {
-    const tStart = new THREE.Vector3(nekoCenter.x, floorY, nekoCenter.z)
-      .addScaledVector(nekoFrontDir, -0.92)
-      .addScaledVector(sideDir, -0.42);
-    const thuan = new LivingActor('Thuan', thuanG, scene, {
-      startPos: tStart,
-      lookRange: 2.6,
-      walkSpeed: 0.78,
-      counterGreetStationIndex: 4,
-      rainShelterStationIndex: -1,
-      prompt: 'Talk to Thuan',
-      speaker: 'Thuan  (みなと商店)',
-      dialogueLines: [
-        'The rain always lingers down here by the seawall after the morning ferry pulls out.',
-        "Grab a cold drink from the machines by R-WASH if you're heading out to the empty lot.",
-      ],
-      choice1Prompt: 'Did Ruta say anything about the late boat?',
-      choice1Reply: 'Thuan: "She\'s waiting out by Berth 01. The tide looks calm enough — she\'ll want to talk before dusk."',
-      choice2Prompt: 'Just browsing the shop for a moment.',
-      choice2Reply: 'Thuan: "Take your time. Everything fresh came in on the early crate."',
-      stations: [
-        { name: 'Register', standPos: tStart.clone(), faceTarget: nekoCenter.clone().addScaledVector(nekoFrontDir, 0.9), minDur: 9, maxDur: 15 },
-        { name: 'Center Shelf', standPos: u2t(-0.98, floorY, 9.55), faceTarget: u2t(-0.25, floorY + 1.25, 9.55), minDur: 8, maxDur: 13 },
-        { name: 'Pastry Warmer', standPos: u2t(-1.08, floorY, 8.45), faceTarget: u2t(-1.85, floorY + 1.0, 8.15), minDur: 7, maxDur: 11 },
-        { name: 'North Shelf', standPos: u2t(-0.98, floorY, 10.65), faceTarget: u2t(-0.25, floorY + 1.25, 10.75), minDur: 8, maxDur: 13 },
-        { name: 'Maneki Neko', standPos: u2t(-1.08, floorY, 9.35), faceTarget: nekoCenter.clone(), minDur: 7, maxDur: 12 },
-      ],
-    });
-    // Soft eye-level beauty fill light inside Minato Shoten
-    const bFill = new THREE.PointLight(0xfff5ec, 1.85, 4.8, 1.8);
-    bFill.position.copy(tStart).add(new THREE.Vector3(0, 1.45, 0)).addScaledVector(nekoFrontDir, 1.7);
-    scene.add(bFill);
-    actors.push(thuan);
-    interactables.push(thuan.interactable);
-  }
+  const thuan = new LivingActor('Thuan', thuanG, scene, {
+    startPos: tStart,
+    lookRange: 2.6,
+    walkSpeed: 0.78,
+    counterGreetStationIndex: 4,
+    rainShelterStationIndex: -1,
+    prompt: 'Talk to Thuan',
+    speaker: 'Thuan  (みなと商店)',
+    dialogueLines: [
+      'The rain always lingers down here by the seawall after the morning ferry pulls out.',
+      "Grab a cold drink from the machines by R-WASH if you're heading out to the empty lot.",
+    ],
+    choice1Prompt: 'Did Ruta say anything about the late boat?',
+    choice1Reply: 'Thuan: "She\'s waiting out by Berth 01. The tide looks calm enough — she\'ll want to talk before dusk."',
+    choice2Prompt: 'Just browsing the shop for a moment.',
+    choice2Reply: 'Thuan: "Take your time. Everything fresh came in on the early crate."',
+    stations: [
+      { name: 'Register', standPos: tStart.clone(), faceTarget: atShop(1.2, 0.0), minDur: 9, maxDur: 15 },
+      { name: 'Center Shelf', standPos: atShop(-0.88, -1.25), faceTarget: atShop(0.8, -1.25), minDur: 8, maxDur: 13 },
+      { name: 'Pastry Warmer', standPos: atShop(-0.86, 0.85), faceTarget: atShop(0.4, 0.95), minDur: 7, maxDur: 11 },
+      { name: 'North Shelf', standPos: atShop(-0.88, -2.05), faceTarget: atShop(0.8, -2.15), minDur: 8, maxDur: 13 },
+      { name: 'Maneki Neko', standPos: atShop(-0.88, 0.05), faceTarget: nekoCenter.clone(), minDur: 7, maxDur: 12 },
+    ],
+  });
+  // Soft eye-level beauty fill light inside Minato Shōten (customer side of counter)
+  const bFill = new THREE.PointLight(0xfff5ec, 1.85, 4.8, 1.8);
+  bFill.position.copy(tStart).add(new THREE.Vector3(0, 1.45, 0)).addScaledVector(nekoFrontDir, 1.65);
+  scene.add(bFill);
+  interactables.push(thuan.interactable);
+  return thuan;
+}
 
-  if (rutaG) {
-    const rStart = u2t(-2.1, 0.06, -11.4);
-    const rFwd = u2t(0.45, 0, -0.89).normalize();
-    const ruta = new LivingActor('Ruta', rutaG, scene, {
-      startPos: rStart,
-      lookRange: 2.8,
-      walkSpeed: 1.05,
-      rainHurrySpeed: 1.42,
-      rainShelterStationIndex: 4,
-      counterGreetStationIndex: -1,
-      vendingLight: vendingGlowLight,
-      prompt: 'Talk to Ruta',
-      speaker: 'Ruta  (渡船場 • Berth 01)',
-      dialogueLines: [
-        'Minato-Maru is fueled and tied off. Strange how quiet the cove gets once the cicadas start.',
-        'If the drizzle turns heavy, wait under the shelter or catch Thuan inside the shop.',
-      ],
-      choice1Prompt: 'Where does the coastal road up East go?',
-      choice1Reply: 'Ruta: "Straight along the headland motorway. Too dangerous on foot — stick to the harbour today."',
-      choice2Prompt: "Thanks, I'll take a look around town.",
-      choice2Reply: 'Ruta: "Try the Empty Lot past the brick warehouse when the dusk lamps come on."',
-      stations: [
-        { name: 'Watch Boat', standPos: rStart.clone(), faceTarget: rStart.clone().addScaledVector(rFwd, 8), minDur: 8, maxDur: 14 },
-        { name: 'Diesel Pump', standPos: u2t(-1.35, 0.06, -12.6), faceTarget: u2t(-0.35, 1.25, -12.6), minDur: 7, maxDur: 11 },
-        { name: 'South Pier', standPos: u2t(-1.60, 0.06, -19.2), path: [u2t(-2.20, 0.06, -16.0)], faceTarget: u2t(5.38, 0.8, -18.2), minDur: 8, maxDur: 13 },
-        {
-          name: 'Vending Machine',
-          standPos: u2t(11.35, 0.08, 5.15),
-          path: [u2t(-2.10, 0.06, -7.20), u2t(4.50, 0.08, -2.50), u2t(11.35, 0.08, 3.80)],
-          exitPath: [u2t(11.35, 0.08, 3.80), u2t(4.50, 0.08, -2.50), u2t(-2.10, 0.06, -7.20)],
-          faceTarget: u2t(11.35, 1.2, 6.45),
-          triggerVendingEffect: true,
-          minDur: 8, maxDur: 11,
-        },
-        { name: 'Ferry Shelter', standPos: u2t(-4.05, 0.06, -13.8), faceTarget: u2t(2.0, 1.2, -15.5), minDur: 9, maxDur: 14 },
-      ],
-    });
-    // Subtle sky-bounce fill on Berth 01
-    const rFill = new THREE.PointLight(0xeef6ff, 2.4, 5.0, 1.7);
-    rFill.position.copy(rStart).add(new THREE.Vector3(0, 1.65, 0)).addScaledVector(rFwd, 1.85);
-    scene.add(rFill);
-    actors.push(ruta);
-    interactables.push(ruta.interactable);
-  }
+export async function loadRutaActor(scene, gltfLoader, vendingGlowLight, interactables) {
+  const rutaG = await new Promise((resolve) => {
+    gltfLoader.load('./assets/models/ruta.glb', (g) => resolve(g), undefined, () => resolve(null));
+  });
+  if (!rutaG) return null;
+  const rStart = u2t(-2.1, 0.06, -11.4);
+  const rFwd = u2t(0.45, 0, -0.89).normalize();
+  const ruta = new LivingActor('Ruta', rutaG, scene, {
+    startPos: rStart,
+    lookRange: 2.8,
+    walkSpeed: 1.05,
+    rainHurrySpeed: 1.42,
+    rainShelterStationIndex: 4,
+    counterGreetStationIndex: -1,
+    vendingLight: vendingGlowLight,
+    prompt: 'Talk to Ruta',
+    speaker: 'Ruta  (渡船場 • Berth 01)',
+    dialogueLines: [
+      'Minato-Maru is fueled and tied off. Strange how quiet the cove gets once the cicadas start.',
+      'If the drizzle turns heavy, wait under the shelter or catch Thuan inside the shop.',
+    ],
+    choice1Prompt: 'Where does the coastal road up East go?',
+    choice1Reply: 'Ruta: "Straight along the headland motorway. Too dangerous on foot — stick to the harbour today."',
+    choice2Prompt: "Thanks, I'll take a look around town.",
+    choice2Reply: 'Ruta: "Try the Empty Lot past the brick warehouse when the dusk lamps come on."',
+    stations: [
+      { name: 'Watch Boat', standPos: rStart.clone(), faceTarget: rStart.clone().addScaledVector(rFwd, 8), minDur: 8, maxDur: 14 },
+      { name: 'Diesel Pump', standPos: u2t(-1.35, 0.06, -12.6), faceTarget: u2t(-0.35, 1.25, -12.6), minDur: 7, maxDur: 11 },
+      { name: 'South Pier', standPos: u2t(-1.60, 0.06, -19.2), path: [u2t(-2.20, 0.06, -16.0)], faceTarget: u2t(5.38, 0.8, -18.2), minDur: 8, maxDur: 13 },
+      {
+        name: 'Vending Machine',
+        standPos: u2t(11.35, 0.08, 5.15),
+        path: [u2t(-2.10, 0.06, -7.20), u2t(4.50, 0.08, -2.50), u2t(11.35, 0.08, 3.80)],
+        exitPath: [u2t(11.35, 0.08, 3.80), u2t(4.50, 0.08, -2.50), u2t(-2.10, 0.06, -7.20)],
+        faceTarget: u2t(11.35, 1.2, 6.45),
+        triggerVendingEffect: true,
+        minDur: 8, maxDur: 11,
+      },
+      { name: 'Ferry Shelter', standPos: u2t(-4.05, 0.06, -13.8), faceTarget: u2t(2.0, 1.2, -15.5), minDur: 9, maxDur: 14 },
+    ],
+  });
+  // Subtle sky-bounce fill on Berth 01
+  const rFill = new THREE.PointLight(0xeef6ff, 2.4, 5.0, 1.7);
+  rFill.position.copy(rStart).add(new THREE.Vector3(0, 1.65, 0)).addScaledVector(rFwd, 1.85);
+  scene.add(rFill);
+  interactables.push(ruta.interactable);
+  return ruta;
+}
 
-  return actors;
+export async function loadLivingActors(scene, gltfLoader, floorY, nekoCenter, nekoFrontDir, vendingGlowLight, interactables) {
+  const [thuanG, ruta] = await Promise.all([
+    loadThuanGltf(gltfLoader),
+    loadRutaActor(scene, gltfLoader, vendingGlowLight, interactables),
+  ]);
+  const out = [];
+  const thuan = placeThuanActor(scene, thuanG, floorY, nekoCenter, nekoFrontDir, null, interactables);
+  if (thuan) out.push(thuan);
+  if (ruta) out.push(ruta);
+  return out;
 }

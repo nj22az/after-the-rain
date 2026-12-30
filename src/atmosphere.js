@@ -127,6 +127,16 @@ export class AtmosphereSystem {
     this.applyMood(false);
   }
 
+  setEnvMap(kind, em) {
+    if (!em) return;
+    this.envMaps[kind] = em;
+    if ((kind === 'dusk') === this.isDusk) {
+      this.scene.background = em.bg;
+      this.scene.environment = em.env;
+      this.scene.environmentIntensity = this.isDusk ? 0.88 : 0.92;
+    }
+  }
+
   applyMood(dusk) {
     this.isDusk = dusk;
     const em = dusk ? this.envMaps.dusk : this.envMaps.overcast;

@@ -33,11 +33,12 @@ export class PlayerController {
     this.turnBackTimer = 0;
     this.lastChimeTime = -99;
     this.inShopBefore = false;
+    this.shopDoorCenter = new THREE.Vector3(-3.2, 0.12, -5.2);
     this.activeInteractable = null;
     this.activePromptText = null;
 
     this.warps = [
-      { pos: u2t(-2.95, 0.17, 9.5), yaw: uYaw(90), label: 'Minato Shōten' },
+      { pos: new THREE.Vector3(-3.5, 0.17, -7.2), yaw: uYaw(90), label: 'Minato Shōten' },
       { pos: u2t(-12.0, 0.30, -7.2), yaw: Math.atan2(-(6.0 - -12.0), -(-10.5 - 7.2)), label: 'Main Street' },
       { pos: u2t(8.0, 0.18, 5.8), yaw: uYaw(0), label: 'R-WASH Laundry' },
       { pos: u2t(25.5, 0.12, 4.2), yaw: uYaw(18), label: 'Fisheries Co-op' },
@@ -257,15 +258,16 @@ export class PlayerController {
         this.stepTimer -= dt * (sprint > 1 ? 1.45 : 1.0);
         if (this.stepTimer <= 0) {
           this.stepTimer = 0.46;
-          const insideShop = this.pos.x >= -7.2 && this.pos.x <= 0.8 && -this.pos.z >= 5.2 && -this.pos.z <= 14.5;
+          const insideShop = this.pos.x >= -7.8 && this.pos.x <= 2.4 && -this.pos.z >= 4.8 && -this.pos.z <= 19.2;
           const insideSchool = this.pos.x >= -48.05 && this.pos.x <= -31.34 && -this.pos.z >= 6.22 && -this.pos.z <= 17.58;
           this.cb.onFootstep?.(insideShop || insideSchool);
         }
       }
     }
 
-    // Minato Shoten doorway chime trigger
-    const inShop = this.pos.x >= -5.6 && this.pos.x <= -1.2 && -this.pos.z >= 4.2 && -this.pos.z <= 6.2;
+    // Minato Shoten South-facing sliding doorway chime trigger
+    const dc = this.shopDoorCenter;
+    const inShop = Math.abs(this.pos.x - dc.x) < 1.8 && Math.abs(this.pos.z - dc.z) < 1.1;
     if (inShop && !this.inShopBefore && elapsed - this.lastChimeTime > 5.0) {
       this.lastChimeTime = elapsed;
       this.cb.onDoorChime?.();

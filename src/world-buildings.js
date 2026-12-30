@@ -648,8 +648,8 @@ export function buildHarbourInfrastructure(scene, mats, colliders, lampLights, b
   return { root, quay, akichi: ak, addRopeBetween, addCatenaryWire };
 }
 
-// ── Stream & Place Hero GLBs (Minato Shoten, R-WASH, Vending, Boat, Fuel Pumps, Dokan, Chisum) ──
-export async function loadHeroAssets(scene, gltfLoader, mats, colliders, interactables, lampLights, audioCtxRef, onStatus) {
+// ── Stream & Place Small Harbour Props (fast parallel wave: boat, R-WASH, fuel, vending, dokan, chisum) ──
+export async function loadHarbourProps(scene, gltfLoader, mats, colliders, interactables, lampLights, vendingGlowLight) {
   const loadG = (url) =>
     new Promise((resolve) => {
       gltfLoader.load(
@@ -663,8 +663,6 @@ export async function loadHeroAssets(scene, gltfLoader, mats, colliders, interac
       );
     });
 
-  // Quick hero props batch (all < 2 MB combined!)
-  onStatus?.('Loading harbour boat, R-WASH & vending machines…');
   const [boatG, rwashG, pumpG, vendRedG, vendBlueG, vendBinG, dokanG, chisumG] = await Promise.all([
     loadG('./assets/models/arrival_boat.glb'),
     loadG('./assets/models/rwash.glb'),
@@ -697,7 +695,8 @@ export async function loadHeroAssets(scene, gltfLoader, mats, colliders, interac
     const rw = rwashG.scene;
     rw.name = 'R_WASH_CoinLaundry';
     enhanceGltfMaterials(rw, 'rwash');
-    rw.rotation.y = uYaw(180);
+    // Front glazing & entrance face South (+Z) toward Main Street & the Arrival Boat Dock!
+    rw.rotation.y = 0;
     scene.add(rw);
     rw.updateMatrixWorld(true);
     const b0 = new THREE.Box3().setFromObject(rw);
@@ -739,15 +738,11 @@ export async function loadHeroAssets(scene, gltfLoader, mats, colliders, interac
     lampLights.push({ light: fuelLamp, baseIntensity: 11 });
   }
 
-  let vendingGlowLight = null;
   const vendSpecs = [
     { g: vendRedG, name: 'Vending_MinatoDrinks_Red', ux: 11.35, uz: 6.45, items: ['塩サイダー (¥140)', '桃里白桃 (¥150)', '朝森珈琲 (¥130)', 'コーンスープ (¥150)'], prompt: 'Buy drink (みなとドリンク)' },
     { g: vendBlueG, name: 'Vending_Shiokaze_Blue', ux: 12.60, uz: 6.45, items: ['海風水 (¥110)', '港緑茶 (¥130)', '塩スポーツ (¥150)', 'アイスティー (¥140)'], prompt: 'Buy cold drink (潮風飲料)' },
     { g: vendBinG, name: 'Vending_RecycleBin', ux: 13.52, uz: 6.45, items: null, prompt: null },
   ];
-  vendingGlowLight = new THREE.PointLight(0xeef6ff, 2.2, 6.5, 1.7);
-  vendingGlowLight.position.copy(u2t(12.0, 1.55, 5.55));
-  scene.add(vendingGlowLight);
   for (const vs of vendSpecs) {
     if (!vs.g) continue;
     const vg = vs.g.scene;
@@ -793,84 +788,177 @@ export async function loadHeroAssets(scene, gltfLoader, mats, colliders, interac
     scene.add(ch);
   }
 
-  // Hero Minato Shoten (28.7 MB meshopt+WebP — streams smoothly without blocking frame 1!)
-  onStatus?.('Streaming Minato Shōten (みなと商店)…');
-  let nekoCenter = u2t(-2.0, 1.15, 9.5);
-  let nekoFrontDir = new THREE.Vector3(-1, 0, 0);
-  let floorY = 0.12;
-  let shopRoot = null;
+  return { boatObj, rwashBounds };
+}
 
-  const shopG = await loadG('./assets/models/shop.glb');
-  if (shopG) {
-    shopRoot = shopG.scene;
-    shopRoot.name = 'Minato_Shoten_Hero';
-    enhanceGltfMaterials(shopRoot, 'shop.glb', true, true);
-    shopRoot.rotation.y = uYaw(180);
-    shopRoot.position.copy(u2t(-4.0, 0.08, 4.0));
-    scene.add(shopRoot);
-    shopRoot.updateMatrixWorld(true);
+// ── South-Facing Minato Shōten (Instant Exterior Shell + Lazy Stocked Interior & Thuan) ──
+export class MinatoShotenShop {
+  constructor(scene, gltfLoader, lampLights, callbacks = {}) {
+    this.scene = scene;
+    this.gltfLoader = gltfLoader;
+    this.lampLights = lampLights;
+    this.cb = callbacks;
 
-    // Align via ManekiNeko_Repaired_OrigDesign exactly like CoastalIslandBuilder.cs!
-    let nekoObj = null;
-    shopRoot.traverse((o) => {
-      if (o.name && o.name.includes('ManekiNeko_Repaired_OrigDesign')) nekoObj = o;
-      if (
-        o.name &&
-        !o.name.startsWith('Floor_') &&
-        (o.name.startsWith('PublicApron_') ||
-          o.name.startsWith('PublicCurb_') ||
-          o.name.startsWith('PublicRoad_') ||
-          o.name.startsWith('PublicWalk_') ||
-          o.name === 'Back-1_00445' ||
-          o.name === 'Front2_01114')
-      ) {
-        o.visible = false;
-      }
-    });
+    this.root = new THREE.Group();
+    this.root.name = 'Minato_Shoten_Hero';
+    this.root.rotation.y = 0; // Front sliding doors (+Z) face South toward Main Street & Dock!
+    scene.add(this.root);
 
-    if (nekoObj) {
-      const nb = new THREE.Box3().setFromObject(nekoObj);
-      const nc = nb.getCenter(new THREE.Vector3());
-      const target = u2t(-2.0, 0, 9.5);
-      shopRoot.position.x += target.x - nc.x;
-      shopRoot.position.z += target.z - nc.z;
-      shopRoot.position.y += 0.12 - (nb.min.y - 0.92);
-      shopRoot.updateMatrixWorld(true);
-      const nb2 = new THREE.Box3().setFromObject(nekoObj);
-      nekoCenter = nb2.getCenter(new THREE.Vector3());
-      floorY = nekoCenter.y - 1.035;
-      nekoFrontDir = new THREE.Vector3(1, 0, 0).applyQuaternion(shopRoot.quaternion).normalize();
-    }
+    this.exteriorGroup = new THREE.Group();
+    this.exteriorGroup.name = 'Shop_Exterior_Shell';
+    this.root.add(this.exteriorGroup);
 
-    // Balanced warm interior lights inside Minato Shōten
-    const sideDir = new THREE.Vector3().crossVectors(new THREE.Vector3(0, 1, 0), nekoFrontDir).normalize();
-    const ceilY = floorY + 2.75;
-    const offsets = [
-      nekoFrontDir.clone().multiplyScalar(1.6).addScaledVector(sideDir, -1.4),
-      nekoFrontDir.clone().multiplyScalar(1.6).addScaledVector(sideDir, 1.4),
-      nekoFrontDir.clone().multiplyScalar(3.4).addScaledVector(sideDir, -1.4),
-      nekoFrontDir.clone().multiplyScalar(3.4).addScaledVector(sideDir, 1.4),
-      nekoFrontDir.clone().multiplyScalar(0.2).addScaledVector(sideDir, -1.2),
-      nekoFrontDir.clone().multiplyScalar(0.2).addScaledVector(sideDir, 1.2),
-    ];
-    for (const off of offsets) {
-      const pl = new THREE.PointLight(0xfff0d8, 5.2, 7.2, 1.7);
-      pl.position.set(nekoCenter.x + off.x, ceilY, nekoCenter.z + off.z);
-      scene.add(pl);
-    }
-    const spill = new THREE.PointLight(0xffe0b2, 5.0, 11.0, 1.7);
-    spill.position.set(nekoCenter.x, 2.4, -3.8);
-    scene.add(spill);
-    lampLights.push({ light: spill, baseIntensity: 10 });
+    this.interiorGroup = new THREE.Group();
+    this.interiorGroup.name = 'Shop_Interior_Lazy';
+    this.interiorGroup.visible = false;
+    this.root.add(this.interiorGroup);
+
+    this.exteriorLoaded = false;
+    this.interiorLoaded = false;
+    this.loadingPromise = null;
+    this.doorCenter = new THREE.Vector3(-3.20, 0.12, -5.20);
+    this.nekoCenter = new THREE.Vector3(-1.18, 1.15, -7.34);
+    this.nekoFrontDir = new THREE.Vector3(-1, 0, 0);
+    this.floorY = 0.12;
   }
 
+  loadG(url) {
+    return new Promise((resolve) => {
+      this.gltfLoader.load(
+        url,
+        (gltf) => resolve(gltf),
+        undefined,
+        (err) => {
+          console.warn('[ATR] Failed to load shop GLB:', url, err);
+          resolve(null);
+        }
+      );
+    });
+  }
+
+  async loadExterior() {
+    const extG = await this.loadG('./assets/models/shop_exterior.glb');
+    if (extG) {
+      const model = extG.scene;
+      enhanceGltfMaterials(model, 'shop_exterior.glb', true, true);
+      this.exteriorGroup.add(model);
+      this.root.updateMatrixWorld(true);
+
+      // Align Shop_Door_Center cleanly to uX = -3.20, uZ = +5.20 (Three.js X=-3.20, Z=-5.20)
+      const doorAnchor = model.getObjectByName('Shop_Door_Center');
+      const floorObj = model.getObjectByName('Floor_00894');
+      if (doorAnchor) {
+        const dp = doorAnchor.getWorldPosition(new THREE.Vector3());
+        const targetDoor = u2t(-3.20, 0.12, 5.20);
+        this.root.position.x += targetDoor.x - dp.x;
+        this.root.position.z += targetDoor.z - dp.z;
+      } else {
+        this.root.position.set(-7.40, 0.12, -5.45);
+      }
+      this.root.updateMatrixWorld(true);
+
+      if (floorObj) {
+        const fb = new THREE.Box3().setFromObject(floorObj);
+        this.root.position.y += 0.12 - fb.max.y;
+        this.root.updateMatrixWorld(true);
+        this.floorY = 0.12;
+      }
+      if (doorAnchor) {
+        this.doorCenter = doorAnchor.getWorldPosition(new THREE.Vector3());
+        this.doorCenter.y = this.floorY;
+      }
+      this.exteriorLoaded = true;
+    }
+
+    // Warm entrance spill out onto Main Street sidewalk + subtle warm storefront glow before interior arrives
+    const spill = new THREE.PointLight(0xffe0b2, 5.2, 12.0, 1.7);
+    spill.position.set(this.doorCenter.x, 2.4, this.doorCenter.z + 1.3);
+    this.scene.add(spill);
+    this.lampLights.push({ light: spill, baseIntensity: 10 });
+
+    const frontGlow = new THREE.PointLight(0xfff0d8, 4.4, 8.5, 1.7);
+    frontGlow.position.set(this.doorCenter.x, this.floorY + 2.75, this.doorCenter.z - 2.0);
+    this.scene.add(frontGlow);
+
+    return this;
+  }
+
+  ensureInteriorLoaded(thuanLoaderFn) {
+    if (this.interiorLoaded) return Promise.resolve(true);
+    if (this.loadingPromise) return this.loadingPromise;
+
+    this.cb.onStatus?.('Streaming Minato Shōten interior & Thuan…');
+    this.loadingPromise = Promise.all([
+      this.loadG('./assets/models/shop_interior.glb'),
+      thuanLoaderFn ? thuanLoaderFn() : Promise.resolve(null),
+    ]).then(([intG, thuanG]) => {
+      if (intG) {
+        const model = intG.scene;
+        enhanceGltfMaterials(model, 'shop_interior.glb', true, true);
+        this.interiorGroup.add(model);
+        this.interiorGroup.visible = true;
+        this.root.updateMatrixWorld(true);
+
+        const nekoObj = model.getObjectByName('ManekiNeko_Repaired_OrigDesign');
+        if (nekoObj) {
+          const nb = new THREE.Box3().setFromObject(nekoObj);
+          this.nekoCenter = nb.getCenter(new THREE.Vector3());
+          this.floorY = this.nekoCenter.y - 1.035;
+          this.nekoFrontDir = new THREE.Vector3(-1, 0, 0).applyQuaternion(this.root.quaternion).normalize();
+        }
+
+        // Balanced warm interior ceiling lights (front pair already illuminated by frontGlow)
+        const ceilY = this.floorY + 2.75;
+        for (const dx of [-1.8, 1.4]) {
+          for (const dz of [-1.8, -5.0, -8.2]) {
+            const pl = new THREE.PointLight(0xfff0d8, 4.8, 8.2, 1.7);
+            pl.position.set(this.doorCenter.x + dx, ceilY, this.doorCenter.z + dz);
+            this.interiorGroup.add(pl);
+          }
+        }
+      }
+      this.interiorLoaded = true;
+      this.cb.onInteriorLoaded?.(this, thuanG);
+      return true;
+    }).catch((err) => {
+      console.error('[ATR] Shop interior load failed:', err);
+      this.loadingPromise = null;
+      return false;
+    });
+
+    return this.loadingPromise;
+  }
+
+  update(playerPos, thuanLoaderFn, allowAutoLoad = true) {
+    const dist = Math.hypot(playerPos.x - this.doorCenter.x, playerPos.z - this.doorCenter.z);
+    if (allowAutoLoad && !this.interiorLoaded && !this.loadingPromise && dist < 18) {
+      this.ensureInteriorLoaded(thuanLoaderFn);
+    }
+    if (this.interiorLoaded) {
+      this.interiorGroup.visible = dist < 34;
+    }
+  }
+
+  getState() {
+    return {
+      exteriorLoaded: this.exteriorLoaded,
+      interiorLoaded: this.interiorLoaded,
+      interiorVisible: this.interiorGroup.visible,
+      doorCenter: this.doorCenter.toArray(),
+      nekoCenter: this.nekoCenter.toArray(),
+    };
+  }
+}
+
+export async function loadShopAsset(scene, gltfLoader, lampLights) {
+  const shop = new MinatoShotenShop(scene, gltfLoader, lampLights);
+  await shop.loadExterior();
+  await shop.ensureInteriorLoaded();
   return {
-    boatObj,
-    rwashBounds,
-    vendingGlowLight,
-    shopRoot,
-    nekoCenter,
-    nekoFrontDir,
-    floorY,
+    shopRoot: shop.root,
+    nekoCenter: shop.nekoCenter,
+    nekoFrontDir: shop.nekoFrontDir,
+    floorY: shop.floorY,
+    doorCenter: shop.doorCenter,
   };
 }

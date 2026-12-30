@@ -109,13 +109,9 @@ export async function loadNatureAndProps(scene, gltfLoader, mats, colliders, int
     return inst;
   };
 
-  // Batch 1: Piers, poles, street props & Empty Lot bench
-  onStatus?.('Loading piers, poles & street props…');
-  const [
-    pier1, pier2, pier3, dockHw, lifebuoy, oceanBuoy,
-    polePlain, poleTrans, coveredCar, hydrant, gen, handTruck,
-    barrel, crate, tyre, propane, jRed, jGreen, bench,
-  ] = await Promise.all([
+  // Start Batch 1 (piers/poles/props) AND Batch 2 (cliffs/rocks/forest) downloads IN PARALLEL!
+  onStatus?.('Streaming piers, props & coastal forest…');
+  const batch1Promise = Promise.all([
     loadEnv('pier_section_01'), loadEnv('pier_section_02'), loadEnv('pier_section_03'),
     loadModel('dock_hardware'), loadEnv('lifebuoy'), loadEnv('ocean_buoy'),
     loadEnv('pole_plain'), loadEnv('pole_transformer'),
@@ -124,6 +120,19 @@ export async function loadNatureAndProps(scene, gltfLoader, mats, colliders, int
     loadEnv('propane_tank'), loadEnv('metal_jerrycan'), loadEnv('metal_jerrycan_green'),
     loadEnv('wooden_bench'),
   ]);
+  const batch2Promise = Promise.all([
+    loadEnv('coastal_cliff_01'), loadEnv('coastal_cliff_02'), loadEnv('coast_rocks_01'),
+    loadEnv('rock_moss_01'), loadEnv('rock_moss_02'), loadEnv('boulder_01'),
+    loadEnv('fir_tree_a'), loadEnv('fir_tree_b'), loadEnv('pine_tree_a'), loadEnv('pine_tree_b'),
+    loadEnv('island_tree_01'), loadEnv('island_tree_02'),
+    loadEnv('fern_02_b'), loadEnv('shrub_02_a'), loadEnv('shrub_02_b'),
+  ]);
+
+  const [
+    pier1, pier2, pier3, dockHw, lifebuoy, oceanBuoy,
+    polePlain, poleTrans, coveredCar, hydrant, gen, handTruck,
+    barrel, crate, tyre, propane, jRed, jGreen, bench,
+  ] = await batch1Promise;
 
   // Modular PolyHaven Wooden Pier extension + Lower East Boarding Stage
   const piers = [pier1, pier2, pier3];
@@ -246,16 +255,9 @@ export async function loadNatureAndProps(scene, gltfLoader, mats, colliders, int
   placeGrounded(crate, 'Akichi_Crate', -34.5 + 83.8, 0.11, 14.8 + 0.4, 14, 1.25, true);
   placeGrounded(barrel, 'Akichi_Drum', -45.0 + 83.8, 0.11, 15.3 + 0.4, 28, 1.0, true);
 
-  // Batch 2: Coastal Cliffs, Rocks & Instanced PolyHaven Forest (drawn in minimal WebGL draw calls!)
-  onStatus?.('Planting coastal forest & headlands…');
+  // Batch 2: Coastal Cliffs, Rocks & Instanced PolyHaven Forest (already downloaded in parallel!)
   const [cliff1, cliff2, crocks, moss1, moss2, bould, firA, firB, pineA, pineB, broad1, broad2, fernB, shrubA, shrubB] =
-    await Promise.all([
-      loadEnv('coastal_cliff_01'), loadEnv('coastal_cliff_02'), loadEnv('coast_rocks_01'),
-      loadEnv('rock_moss_01'), loadEnv('rock_moss_02'), loadEnv('boulder_01'),
-      loadEnv('fir_tree_a'), loadEnv('fir_tree_b'), loadEnv('pine_tree_a'), loadEnv('pine_tree_b'),
-      loadEnv('island_tree_01'), loadEnv('island_tree_02'),
-      loadEnv('fern_02_b'), loadEnv('shrub_02_a'), loadEnv('shrub_02_b'),
-    ]);
+    await batch2Promise;
 
   const placeAbs = (proto, nm, ux, uy, uz, yawDeg, scale) => {
     if (!proto) return;
