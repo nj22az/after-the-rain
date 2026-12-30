@@ -67,17 +67,39 @@ html, body {
 }
 
 #interact-prompt {
+  appearance: none;
+  font: inherit;
   bottom: 108px;
   left: 50%;
   transform: translateX(-50%) translateY(6px);
-  padding: 8px 18px;
+  min-height: 44px;
+  padding: 10px 20px;
   font-weight: 600;
+  color: rgba(248, 250, 252, 0.96);
+  pointer-events: none;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
   opacity: 0;
-  transition: opacity 0.2s ease, transform 0.2s ease;
+  transition: opacity 0.2s ease, transform 0.2s ease, background 0.15s ease;
 }
 #interact-prompt.show {
   opacity: 1;
   transform: translateX(-50%) translateY(0);
+  pointer-events: auto;
+  cursor: pointer;
+  background: rgba(20, 32, 46, 0.84);
+  border-color: rgba(169, 216, 255, 0.48);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.42);
+}
+#interact-prompt.show:hover {
+  background: rgba(30, 48, 68, 0.92);
+}
+#interact-prompt.show:active {
+  transform: translateX(-50%) scale(0.97);
+}
+#interact-prompt:focus-visible {
+  outline: 2px solid #a9d8ff;
+  outline-offset: 3px;
 }
 
 #subtitle-bar {
@@ -184,8 +206,8 @@ html, body {
   .hud-group { padding: 3px; gap: 2px; flex-wrap: nowrap; flex-shrink: 0; }
   .hud-btn { font-size: 11px; padding: 6px 8px; }
   .touch-joystick { bottom: 86px; left: 16px; width: 82px; height: 82px; }
-  #interact-prompt { bottom: 186px; font-size: 12px; }
-  #subtitle-bar { bottom: 182px; left: 56%; max-width: 68vw; font-size: 11.5px; padding: 6px 12px; }
+  #interact-prompt { bottom: 132px; left: 56%; max-width: 68vw; font-size: 12.5px; padding: 10px 16px; }
+  #subtitle-bar { bottom: 194px; left: 56%; max-width: 68vw; font-size: 11.5px; padding: 6px 12px; }
 }
 
 .touch-joystick {

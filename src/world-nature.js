@@ -51,6 +51,7 @@ function buildInstancedFromProto(protoScene, transforms, name, castShadow = true
       inst.setMatrixAt(i, finalM);
     }
     inst.instanceMatrix.needsUpdate = true;
+    if (typeof inst.computeBoundingSphere === 'function') inst.computeBoundingSphere();
     out.push(inst);
   });
   return out;
@@ -274,9 +275,9 @@ export async function loadNatureAndProps(scene, gltfLoader, mats, colliders, int
 
   // Corner & Empty Lot ferns/shrubs/stones
   placeGrounded(shrubA, 'CornerShrub_ShopW', -8.4, 0.08, 4.6, 24, 0.85);
-  // Real PolyHaven shrubs inside Marine Electrical School front planter boxes (NO sphere placeholders!)
-  placeGrounded(shrubA, 'School_Planter_W', -38.95, 0.56, 5.78, 32, 0.52);
-  placeGrounded(shrubB, 'School_Planter_E', -34.05, 0.56, 5.78, 128, 0.50);
+  // Real PolyHaven shrubs inside Marine Electrical School stone-capped planter boxes (fuller, lush!)
+  placeGrounded(shrubA, 'School_Planter_W', -38.98, 0.56, 5.76, 32, 0.78);
+  placeGrounded(shrubB, 'School_Planter_E', -34.02, 0.56, 5.76, 128, 0.76);
   placeGrounded(shrubB, 'CornerShrub_RWashE', 10.6, 0.08, 12.2, 112, 0.78);
   placeGrounded(fernB, 'CornerFern_Shop', -7.4, 0.08, 4.4, 45, 1.55);
   placeGrounded(shrubA, 'Akichi_Shrub_NW', -44.9 + 83.8, 0.11, 15.6 + 0.4, 35, 1.15);
@@ -286,14 +287,38 @@ export async function loadNatureAndProps(scene, gltfLoader, mats, colliders, int
   placeAbs(moss1, 'Akichi_Rock_1', -42.8 + 83.8, 0.03, 13.8 + 0.4, 25, 0.55);
   placeAbs(moss2, 'Akichi_Rock_2', -38.4 + 83.8, 0.03, 14.4 + 0.4, 115, 0.48);
 
-  // Normalize tree prototypes and scatter via THREE.InstancedMesh (~190 crisp trees -> lush + mobile-fast!)
+  // Spatially chunk forest, understory & boulders into 4 geographic zones for zero-degradation indoor culling!
+  const zoneGroups = {
+    NorthSchoolSkirt: new THREE.Group(),
+    WestHeadland: new THREE.Group(),
+    CenterHill: new THREE.Group(),
+    EastHeadland: new THREE.Group(),
+  };
+  for (const [k, grp] of Object.entries(zoneGroups)) {
+    grp.name = `NatureZone_${k}`;
+    root.add(grp);
+  }
+  const zoneOf = (ux, uz) => {
+    if (ux >= -62 && ux <= -20 && uz >= 18 && uz <= 62) return 'NorthSchoolSkirt';
+    if (ux < -62) return 'WestHeadland';
+    if (ux > 32) return 'EastHeadland';
+    return 'CenterHill';
+  };
+  const makeZoneBuckets = () => ({
+    NorthSchoolSkirt: [],
+    WestHeadland: [],
+    CenterHill: [],
+    EastHeadland: [],
+  });
+
+  // Normalize tree prototypes and scatter via spatially chunked THREE.InstancedMesh (~195 crisp trees)
   const treeDefs = [
-    { p: firA, h: 12.8, list: [] },
-    { p: firB, h: 11.2, list: [] },
-    { p: pineA, h: 12.4, list: [] },
-    { p: pineB, h: 10.4, list: [] },
-    { p: broad1, h: 10.6, list: [] },
-    { p: broad2, h: 9.2, list: [] },
+    { p: firA, h: 12.8, zones: makeZoneBuckets() },
+    { p: firB, h: 11.2, zones: makeZoneBuckets() },
+    { p: pineA, h: 12.4, zones: makeZoneBuckets() },
+    { p: pineB, h: 10.4, zones: makeZoneBuckets() },
+    { p: broad1, h: 10.6, zones: makeZoneBuckets() },
+    { p: broad2, h: 9.2, zones: makeZoneBuckets() },
   ].filter((t) => t.p);
   treeDefs.forEach((td) => {
     td.p.updateMatrixWorld(true);
@@ -317,7 +342,7 @@ export async function loadNatureAndProps(scene, gltfLoader, mats, colliders, int
     const wy = computeIslandHeightU(wx, wz);
     if (wy < 0.05) continue;
     const td = treeDefs[Math.floor(rng() * treeDefs.length)];
-    td.list.push(makeXform(wx, wy - 0.65, wz, (rng() - 0.5) * 0.08, rng() * Math.PI * 2, (rng() - 0.5) * 0.08, td.normScale * (0.94 + rng() * 0.48)));
+    td.zones[zoneOf(wx, wz)].push(makeXform(wx, wy - 0.65, wz, (rng() - 0.5) * 0.08, rng() * Math.PI * 2, (rng() - 0.5) * 0.08, td.normScale * (0.94 + rng() * 0.48)));
     placed++;
   }
   for (let i = 0; i < 700 && placed < 195; i++) {
@@ -331,20 +356,22 @@ export async function loadNatureAndProps(scene, gltfLoader, mats, colliders, int
     if (wy < 1.8) continue;
     const idx = rng() < 0.68 ? Math.floor(rng() * Math.min(4, treeDefs.length)) : Math.min(treeDefs.length - 1, 4 + Math.floor(rng() * 2));
     const td = treeDefs[idx];
-    td.list.push(makeXform(wx, wy - 0.75, wz, (rng() - 0.5) * 0.09, rng() * Math.PI * 2, (rng() - 0.5) * 0.09, td.normScale * (0.92 + rng() * 0.56)));
+    td.zones[zoneOf(wx, wz)].push(makeXform(wx, wy - 0.75, wz, (rng() - 0.5) * 0.09, rng() * Math.PI * 2, (rng() - 0.5) * 0.09, td.normScale * (0.92 + rng() * 0.56)));
     placed++;
   }
   treeDefs.forEach((td, i) => {
-    for (const im of buildInstancedFromProto(td.p, td.list, `Forest_${i}`, false)) {
-      root.add(im);
+    for (const [zName, list] of Object.entries(td.zones)) {
+      for (const im of buildInstancedFromProto(td.p, list, `Forest_${zName}_${i}`, false)) {
+        zoneGroups[zName].add(im);
+      }
     }
   });
 
-  // Understory ferns & shrubs
+  // Understory ferns & shrubs chunked spatially
   const underDefs = [
-    { p: fernB, s: 2.2, list: [] },
-    { p: shrubA, s: 1.35, list: [] },
-    { p: shrubB, s: 1.45, list: [] },
+    { p: fernB, s: 2.2, zones: makeZoneBuckets() },
+    { p: shrubA, s: 1.35, zones: makeZoneBuckets() },
+    { p: shrubB, s: 1.45, zones: makeZoneBuckets() },
   ].filter((u) => u.p);
   for (let i = 0; i < 95; i++) {
     const wx = -64 + rng() * 132;
@@ -353,19 +380,21 @@ export async function loadNatureAndProps(scene, gltfLoader, mats, colliders, int
     const wy = computeIslandHeightU(wx, wz);
     if (wy < -0.1) continue;
     const ud = underDefs[Math.floor(rng() * underDefs.length)];
-    ud.list.push(makeXform(wx, wy - 0.18, wz, 0, rng() * Math.PI * 2, 0, ud.s * (0.75 + rng() * 0.7)));
+    ud.zones[zoneOf(wx, wz)].push(makeXform(wx, wy - 0.18, wz, 0, rng() * Math.PI * 2, 0, ud.s * (0.75 + rng() * 0.7)));
   }
   underDefs.forEach((ud, i) => {
-    for (const im of buildInstancedFromProto(ud.p, ud.list, `Under_${i}`, false)) {
-      root.add(im);
+    for (const [zName, list] of Object.entries(ud.zones)) {
+      for (const im of buildInstancedFromProto(ud.p, list, `Under_${zName}_${i}`, false)) {
+        zoneGroups[zName].add(im);
+      }
     }
   });
 
-  // Mossy boulders instanced
+  // Mossy boulders chunked spatially
   const rockDefs = [
-    { p: moss1, list: [] },
-    { p: moss2, list: [] },
-    { p: bould, list: [] },
+    { p: moss1, zones: makeZoneBuckets() },
+    { p: moss2, zones: makeZoneBuckets() },
+    { p: bould, zones: makeZoneBuckets() },
   ].filter((r) => r.p);
   for (let i = 0; i < 48; i++) {
     let wx, wz;
@@ -380,13 +409,15 @@ export async function loadNatureAndProps(scene, gltfLoader, mats, colliders, int
     if (distanceToApproachRoadU(wx, wz).dist < 6.2) continue;
     const wy = computeIslandHeightU(wx, wz);
     const rd = rockDefs[i % rockDefs.length];
-    rd.list.push(makeXform(wx, wy - 0.35, wz, (rng() - 0.5) * 0.15, rng() * Math.PI * 2, (rng() - 0.5) * 0.15, 0.75 + rng() * 1.15));
+    rd.zones[zoneOf(wx, wz)].push(makeXform(wx, wy - 0.35, wz, (rng() - 0.5) * 0.15, rng() * Math.PI * 2, (rng() - 0.5) * 0.15, 0.75 + rng() * 1.15));
   }
   rockDefs.forEach((rd, i) => {
-    for (const im of buildInstancedFromProto(rd.p, rd.list, `Rock_${i}`, false)) {
-      root.add(im);
+    for (const [zName, list] of Object.entries(rd.zones)) {
+      for (const im of buildInstancedFromProto(rd.p, list, `Rock_${zName}_${i}`, false)) {
+        zoneGroups[zName].add(im);
+      }
     }
   });
 
-  return { root, buoyObj };
+  return { root, buoyObj, natureGroups: zoneGroups };
 }

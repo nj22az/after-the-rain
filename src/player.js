@@ -34,6 +34,7 @@ export class PlayerController {
     this.lastChimeTime = -99;
     this.inShopBefore = false;
     this.activeInteractable = null;
+    this.activePromptText = null;
 
     this.warps = [
       { pos: u2t(-2.95, 0.17, 9.5), yaw: uYaw(90), label: 'Minato Shōten' },
@@ -139,8 +140,28 @@ export class PlayerController {
   }
 
   tryInteract() {
-    if (!this.activeInteractable) return;
+    if (!this.activeInteractable) return false;
     this.cb.onInteract?.(this.activeInteractable);
+    this.syncPrompt();
+    return true;
+  }
+
+  syncPrompt() {
+    let best = null;
+    let bestD = Infinity;
+    for (const it of this.interactables) {
+      const d = this.pos.distanceTo(it.pos);
+      if (d < it.range && d < bestD) {
+        best = it;
+        bestD = d;
+      }
+    }
+    const nextPrompt = best ? best.prompt : null;
+    if (best !== this.activeInteractable || nextPrompt !== this.activePromptText) {
+      this.activeInteractable = best;
+      this.activePromptText = nextPrompt;
+      this.cb.onPromptChange?.(nextPrompt);
+    }
   }
 
   groundHeightAt(tx, tz) {
@@ -251,20 +272,7 @@ export class PlayerController {
     }
     this.inShopBefore = inShop;
 
-    // Nearest interactable prompt
-    let best = null;
-    let bestD = Infinity;
-    for (const it of this.interactables) {
-      const d = this.pos.distanceTo(it.pos);
-      if (d < it.range && d < bestD) {
-        best = it;
-        bestD = d;
-      }
-    }
-    if (best !== this.activeInteractable) {
-      this.activeInteractable = best;
-      this.cb.onPromptChange?.(best ? best.prompt : null);
-    }
+    this.syncPrompt();
 
     this.applyCamera();
   }

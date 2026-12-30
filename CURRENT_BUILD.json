@@ -1,8 +1,8 @@
 {
   "name": "After the Rain — Coastal Island",
   "engine": "Three.js r179 (WebGL 2, progressive GLB + Meshopt + WebP + HDRI IBL)",
-  "sourceRevision": "ThreeJS-Coastal-Island-R02-School (Marine Electrical School V4.1 on W2)",
-  "builtAt": "2026-12-30T12:54:00+01:00",
+  "sourceRevision": "ThreeJS-Coastal-Island-R03b-Touch-Gate (Marine Electrical School V4.1 polish + touch interaction gate)",
+  "builtAt": "2026-12-30T14:17:00+01:00",
   "totalPayloadMB": 85.0,
   "schoolAsset": {
     "file": "assets/models/marine_electrical_school_v4_1.glb",
@@ -16,11 +16,14 @@
     "relocatedEmptyLot": { "x": [37.6, 51.0], "uZ": [4.2, 17.0] },
     "note": "Environment only — de-energised classroom scenery, zero private teaching material, zero avatar replacements."
   },
+  "archivedR02SchoolBranch": "archive/threejs-r02-school",
+  "archivedR02SchoolTag": "v4-threejs-r02-school",
+  "archivedR02SchoolCommit": "5b5d6e1",
   "archivedPreSchoolBranch": "archive/threejs-r01-pre-school",
   "archivedPreSchoolTag": "v3-threejs-r01-pre-school",
   "archivedUnityWebGLBranch": "archive/unity-webgl-pass14",
   "archivedUnityWebGLTag": "v2-unity-webgl-pass14",
   "archivedThreeJsBranch": "archive/threejs-demo",
   "archivedThreeJsTag": "v1-threejs-demo-retired",
-  "liveUrl": "https://nj22az.github.io/after-the-rain/"
+  "liveUrl": "https://nj22az.github.io/after-the-rain/?fresh=20261230r03b"
 }

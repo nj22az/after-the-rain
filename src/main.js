@@ -86,9 +86,10 @@ const audio = {
   },
 };
 
-// ── WebGL2 Renderer ──
+// ── WebGL2 Renderer (tuned pixelRatio for mobile/touch crispness + FPS) ──
+const isTouchDevice = window.matchMedia?.('(pointer: coarse)').matches || navigator.maxTouchPoints > 0;
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isTouchDevice ? 1.25 : 1.5));
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -114,7 +115,38 @@ let player = null;
 let boatObj = null;
 let buoyObj = null;
 let school = null;
+let natureGroups = null;
 let actors = [];
+let culledForSchool = false;
+
+const OCCLUDED_TOWN_NAMES = [
+  'Minato_Shoten_Hero',
+  'R_WASH_CoinLaundry',
+  'Thuan_Hero_Actor',
+  'Ruta_Hero_Actor',
+  'Chisum_Vessel_OuterCove',
+  'Arrival_Coastal_Boat',
+  'East_Fisheries_Coop',
+  'Doraemon_Akichi_EmptyLot',
+  'Vending_MinatoDrinks_Red',
+  'Vending_Shiokaze_Blue',
+  'Vending_RecycleBin',
+];
+
+function applyIndoorOcclusionCulling(inside) {
+  culledForSchool = inside;
+  const vis = !inside;
+  for (const name of OCCLUDED_TOWN_NAMES) {
+    const obj = scene.getObjectByName(name);
+    if (obj) obj.visible = vis;
+  }
+  if (natureGroups) {
+    // ALWAYS keep NorthSchoolSkirt 100% visible outside North Workshop windows!
+    if (natureGroups.WestHeadland) natureGroups.WestHeadland.visible = vis;
+    if (natureGroups.CenterHill) natureGroups.CenterHill.visible = vis;
+    if (natureGroups.EastHeadland) natureGroups.EastHeadland.visible = vis;
+  }
+}
 let subTimeout = null;
 let activeDialogueActor = null;
 let loadDone = false;
@@ -219,6 +251,16 @@ if (joyBase && joyKnob) {
   joyBase.addEventListener('touchcancel', endJoy, { passive: true });
 }
 
+if (promptEl) {
+  promptEl.addEventListener('touchstart', (e) => e.stopPropagation(), { passive: true });
+  promptEl.addEventListener('mousedown', (e) => e.stopPropagation());
+  promptEl.addEventListener('click', (e) => {
+    e.stopPropagation();
+    audio.ensure();
+    player?.tryInteract();
+  });
+}
+
 // ── HUD quick buttons ──
 document.getElementById('btn-dusk')?.addEventListener('click', () => {
   if (!atmosphere) return;
@@ -258,8 +300,8 @@ async function boot() {
   school = new MarineElectricalSchool(scene, gltfLoader, mats, colliders, interactables, lampLights, buildingLights, {
     onStatus: setStatus,
     onSubtitle: showSubtitle,
+    onInsideChange: (inside) => applyIndoorOcclusionCulling(inside),
     onLoaded: (s) => {
-      // Update warp 7 to exact authored Classroom_Safe_Spawn world position
       if (player && player.warps[6]) {
         player.warps[6].pos.copy(s.anchors.spawn);
       }
@@ -292,8 +334,17 @@ async function boot() {
     onCloseDialogue: closeDialogue,
     onPromptChange: (label) => {
       if (!promptEl) return;
-      if (label) { promptEl.textContent = `[E]  ${label}`; promptEl.classList.add('show'); }
-      else promptEl.classList.remove('show');
+      if (label) {
+        promptEl.hidden = false;
+        promptEl.textContent = isTouchDevice ? `Tap · ${label}` : `[E]  ${label}`;
+        promptEl.setAttribute('aria-label', label);
+        promptEl.classList.add('show');
+      } else {
+        promptEl.classList.remove('show');
+        promptEl.hidden = true;
+        promptEl.textContent = '';
+        promptEl.removeAttribute('aria-label');
+      }
     },
     onSubtitle: showSubtitle,
     onDoorChime: () => {
@@ -328,12 +379,20 @@ async function boot() {
 
   const natureRes = await loadNatureAndProps(scene, gltfLoader, mats, colliders, interactables, setStatus);
   buoyObj = natureRes.buoyObj;
+  natureGroups = natureRes.natureGroups;
+  // Re-apply culling cleanly if player is already inside when nature finishes loading
+  if (culledForSchool) applyIndoorOcclusionCulling(true);
 
   // Apply dusk/overcast multiplier cleanly to newly added lights
   atmosphere.applyMood(atmosphere.isDusk);
   loadDone = true;
   if (loadPill) loadPill.classList.add('done');
-  showSubtitle('Drag to look · WASD walk · E interact · L dusk · R rain · 1–7 jump', 4.5);
+  showSubtitle(
+    isTouchDevice
+      ? 'Touch joystick to walk · Drag right to look · Tap prompts to interact'
+      : 'Drag to look · WASD walk · E interact · L dusk · R rain · 1–7 jump',
+    4.5
+  );
 }
 
 // Debug inspection hook for visual QA verification
@@ -349,6 +408,7 @@ window.__ATR_DEBUG = {
     const yaw = Math.atan2(-dx, -dz);
     const pitch = Math.atan2(dy, Math.hypot(dx, dz));
     player.setPose(p, yaw, pitch);
+    school?.update(0.016, player.pos);
     renderer.render(scene, camera);
   },
   setDusk: (v) => { atmosphere?.applyMood(Boolean(v)); school?.setDusk(Boolean(v)); renderer.render(scene, camera); },
@@ -357,7 +417,26 @@ window.__ATR_DEBUG = {
   toggleWorkshopDoor: () => school ? school.toggleWorkshopDoor() : null,
   inspectSimMeter: (id = 'meter') => school ? school.inspectSimBench(id) : null,
   getSchoolState: () => school ? school.getState() : null,
+  getCullingState: () => ({
+    culledForSchool,
+    shopVisible: scene.getObjectByName('Minato_Shoten_Hero')?.visible ?? null,
+    coopVisible: scene.getObjectByName('East_Fisheries_Coop')?.visible ?? null,
+    northSkirtVisible: natureGroups?.NorthSchoolSkirt?.visible ?? null,
+    centerHillVisible: natureGroups?.CenterHill?.visible ?? null,
+  }),
   getPlayerPos: () => player ? [player.pos.x, player.pos.y, player.pos.z] : null,
+  getPlayerPose: () => player ? { x: player.pos.x, y: player.pos.y, z: player.pos.z, yaw: player.yaw, pitch: player.pitch } : null,
+  getPromptState: () => ({
+    hidden: promptEl?.hidden ?? true,
+    visible: promptEl?.classList.contains('show') ?? false,
+    text: promptEl?.textContent ?? '',
+    ariaLabel: promptEl?.getAttribute('aria-label') ?? null,
+    activeId: player?.activeInteractable?.id ?? null,
+  }),
+  getSubtitleText: () => ({
+    visible: subEl?.classList.contains('show') ?? false,
+    text: subEl?.textContent ?? '',
+  }),
   movePlayer: (ux, uy, uz, yawDeg, pitchDeg = -2) => {
     if (!player) return;
     player.setPose(u2t(ux, uy, uz), uYaw(yawDeg), THREE.MathUtils.degToRad(pitchDeg));
