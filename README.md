@@ -1,41 +1,22 @@
-# After the Rain — Coastal Island (Unity 6 WebGL)
+# After the Rain — Coastal Island (Three.js r179)
 
-Playable **Unity 6 (`6000.7.1f1`, URP `17.7.0` Forward WebGL 2)** browser edition of **After the Rain** (`Minato Shōten`, `R-WASH`, `Minato Fisheries Co-op`, `Arrival Boat Quay / Berth 01`, `Doraemon Empty Lot / 空き地`, glowing Japanese vending machines, and animated **Thuan r08** & **Ruta (Outfit 09)** with 6 real Limehouse acted Mecanim clips and 104 ARKit facial blendshapes).
+Live playable web & iOS build of **After the Rain**, set in a rural Japanese coastal harbour town. Ported from `Unity-Coastal-Island-R01` Pass 14 into progressive-streaming **Three.js r179** (WebGL 2 + `EXT_meshopt_compression` + WebP + HDRI IBL) so desktop Safari and iOS Safari boot smoothly without Unity WebGL's 210 MB memory spike.
 
-- **Live Demo:** [https://nj22az.github.io/after-the-rain/](https://nj22az.github.io/after-the-rain/)
-- **Retired Three.js Demo (Archived):** [branch `archive/threejs-demo`](https://github.com/nj22az/after-the-rain/tree/archive/threejs-demo) · [tag `v1-threejs-demo-retired`](https://github.com/nj22az/after-the-rain/releases/tag/v1-threejs-demo-retired)
+- **Play live:** https://nj22az.github.io/after-the-rain/
+- **Prior Unity WebGL Pass 14 archive:** branch `archive/unity-webgl-pass14` / tag `v2-unity-webgl-pass14`
+- **Original Three.js prototype archive:** branch `archive/threejs-demo` / tag `v1-threejs-demo-retired`
 
 ## Controls
 
-| Key | Action |
-|---|---|
-| `WASD` / Arrows | Walk (`Shift` to jog) |
-| Click / Right Mouse | Look around (`Esc` unlocks cursor) |
-| `E` | Interact — talk to **Thuan** / **Ruta**, buy drinks, sit on Empty Lot bench |
-| `L` | Toggle **Overcast After-Rain ↔ Golden Coastal Dusk** |
-| `R` | Toggle coastal rain drizzle & mist |
-| `1`–`6` | Quick warp (`Minato Shōten`, `Main Street`, `R-WASH`, `Fisheries Co-op`, `Boat Quay`, `Empty Lot`) |
-| `H` | Show / hide in-game HUD |
+- **`WASD` / Arrow Keys** — Walk (`Shift` to jog) · **Touch joystick** on mobile/iOS
+- **Click & drag** — Look around
+- **`E`** — Interact (**Talk to Thuan** / **Talk to Ruta**, buy drinks at vending machines, sit at Empty Lot)
+- **`L`** — Toggle **Overcast After-Rain ↔ Golden Coastal Dusk**
+- **`R`** — Toggle **Coastal Rain ↔ Clearing** (Ruta hurries under the Ferry Waiting Shelter!)
+- **`1`** Shop · **`2`** Main Street · **`3`** `R-WASH` Laundry · **`4`** Fisheries Co-op · **`5`** Arrival Boat Quay · **`6`** Empty Lot (`空き地`)
+- **`H`** — Hide/show HUD
 
-## Build Layout (GitHub Pages Compatible)
+## Asset Attribution & Clean Redistribution
 
-- `Build/webgl-build.loader.js` (`48 KB`)
-- `Build/webgl-build.framework.js.unityweb` (`75 KB`)
-- `Build/webgl-build.wasm.unityweb` (`9.4 MB`)
-- `Build/webgl-build.data.part00..03` + `Build/data-manifest.json` (`164.65 MB` gzipped Unity data split into ≤ 45 MB chunks for GitHub's 100 MB per-file limit, reassembled into a Blob URL in the browser)
-- `gallery/*.jpg` — 9 compressed `1280×720` Pass 11B reference stills (`1.35 MB` total)
-
-## Local Run
-
-Serve from any static HTTP server:
-
-```sh
-python3 -m http.server 8892
-```
-
-Then open `http://127.0.0.1:8892/`.
-
-## Licences
-
-- © Nils Johansson / Johansson Animation Studios. Game art, characters, and story all rights reserved.
-- `ICT-FaceKit-LICENSE.txt` included for facial blendshape rig attribution.
+- Zero paid Unity Asset Store source files (`.fbx`, `.blend`, or `IndustrialHarbour` textures) are included in this repository. Exterior harbour shells (`West_Brick_Warehouse`, `East_Fisheries_Coop`, seawall, guardrails, streetlamps, bulk fuel tank, concrete barriers, dumpsters, and pallets) are rebuilt procedurally in Three.js PBR code.
+- Characters include `ICT-FaceKit` ARKit blendshapes — see [ICT-FaceKit-LICENSE.txt](./ICT-FaceKit-LICENSE.txt).

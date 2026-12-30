@@ -1,452 +1,55 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <title>After the Rain — Coastal Island (Unity 6)</title>
-  <meta name="description" content="Playable Unity 6 WebGL coastal Japanese island featuring Minato Shōten, R-WASH, Fisheries Co-op, Arrival Boat Quay, Doraemon Empty Lot, and animated Thuan & Ruta.">
-  <meta property="og:title" content="After the Rain — Coastal Island (Unity 6 WebGL)">
-  <meta property="og:description" content="Walkable rural Japanese coastal harbour built in Unity 6 URP with animated characters, rain, dusk lighting, and spatial audio.">
-  <meta property="og:image" content="gallery/01-island-cove-overview.jpg">
-  <link rel="preload" as="image" href="gallery/01-island-cove-overview.jpg">
-  <link rel="stylesheet" href="styles.css?v=20261229p13b">
-</head>
-<body>
-  <div id="unity-shell">
-    <canvas id="unity-canvas" tabindex="-1"></canvas>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+    <title>After the Rain — Coastal Island</title>
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22><rect width=%2232%22 height=%2232%22 rx=%228%22 fill=%22%231c3547%22/><circle cx=%2216%22 cy=%2216%22 r=%227%22 fill=%22%23a8d8ff%22/></svg>" />
+    <link rel="stylesheet" href="./styles.css" />
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "./vendor/three.module.js"
+        }
+      }
+    </script>
+  </head>
+  <body>
+    <canvas id="game-canvas" aria-label="After the Rain Coastal Island"></canvas>
 
-    <!-- Full-screen frosted loading overlay -->
-    <div id="loading-overlay" aria-live="polite">
-      <div class="loading-backdrop" style="background-image:url('gallery/01-island-cove-overview.jpg')"></div>
-      <div class="loading-scrim"></div>
-      <div class="loading-card glass-panel">
-        <div class="jp-eyebrow">港町・あとの雨</div>
-        <h1>After the Rain</h1>
-        <p class="subtitle">Coastal Island Edition &middot; Unity 6 WebGL 2</p>
+    <div id="load-pill" class="glass-pill">
+      <span class="dot"></span>
+      <span id="load-text">Starting coastal island…</span>
+    </div>
 
-        <div class="progress-wrap">
-          <div class="progress-track">
-            <div id="progress-bar" class="progress-fill"></div>
-          </div>
-          <div class="progress-meta">
-            <span id="loading-status">Preparing world manifest&hellip;</span>
-            <span id="loading-pct">0%</span>
-          </div>
-        </div>
+    <div id="interact-prompt" class="glass-pill"></div>
+    <div id="subtitle-bar" class="glass-pill"></div>
 
-        <p class="loading-hint">
-          First load streams ~174&nbsp;MB (Minato Shōten, R-WASH, Quay, Empty Lot, animated Thuan &amp; Ruta).
-          Click the viewport once loaded to look around.
-        </p>
+    <div id="dialogue-panel" class="glass-card" role="dialog" aria-modal="false">
+      <div id="dlg-speaker" class="dlg-speaker"></div>
+      <div id="dlg-text" class="dlg-text"></div>
+      <div id="dlg-actions" class="dlg-actions"></div>
+    </div>
 
-        <div class="loading-actions">
-          <button id="loading-gallery-btn" class="glass-btn" type="button">Browse Gallery (9 Stills)</button>
-          <a class="glass-btn subtle" href="https://github.com/nj22az/after-the-rain/tree/archive/threejs-demo" target="_blank" rel="noopener">Old Three.js Archive</a>
-        </div>
+    <div id="hud-bar" class="hud-bar">
+      <div class="hud-group">
+        <button class="hud-btn" data-warp="0" title="Inside Minato Shōten">1 Shop</button>
+        <button class="hud-btn" data-warp="1" title="Main Street">2 Street</button>
+        <button class="hud-btn" data-warp="2" title="R-WASH Coin Laundry">3 Laundry</button>
+        <button class="hud-btn" data-warp="3" title="Fisheries Co-op">4 Co-op</button>
+        <button class="hud-btn" data-warp="4" title="Arrival Boat Quay">5 Quay</button>
+        <button class="hud-btn" data-warp="5" title="Empty Lot (空き地)">6 Lot</button>
+      </div>
+      <div class="hud-group">
+        <button id="btn-dusk" class="hud-btn" title="Toggle Overcast / Golden Dusk (L)">L Dusk</button>
+        <button id="btn-rain" class="hud-btn" title="Toggle Coastal Rain (R)">R Rain</button>
       </div>
     </div>
 
-    <!-- Error banner (hidden unless fatal error occurs) -->
-    <div id="error-banner" class="glass-panel hidden" role="alert">
-      <strong>WebGL Notice</strong>
-      <p id="error-message"></p>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;">
-        <button id="error-reload" class="glass-btn" type="button">Reload Fresh</button>
-        <button id="error-dismiss" class="glass-btn subtle" type="button">Dismiss</button>
-      </div>
+    <div id="touch-joystick" class="touch-joystick" aria-hidden="true">
+      <div id="touch-knob" class="touch-knob"></div>
     </div>
 
-    <!-- Floating Apple-glass top-left badge -->
-    <header id="hud-top" class="hud-chrome">
-      <div class="brand-pill glass-pill">
-        <span class="dot"></span>
-        <span class="brand-title">After the Rain</span>
-        <span class="brand-tag">Coastal Island &middot; Unity 6</span>
-      </div>
-      <div class="top-actions">
-        <button id="btn-gallery" class="glass-pill action-pill" type="button" title="View Pass 11B Stills">Gallery</button>
-        <button id="btn-controls" class="glass-pill action-pill" type="button" title="Show Controls">Controls</button>
-        <button id="btn-fullscreen" class="glass-pill action-pill" type="button" title="Toggle Fullscreen">Fullscreen</button>
-        <a class="glass-pill action-pill subtle-link" href="https://github.com/nj22az/after-the-rain/tree/archive/threejs-demo" target="_blank" rel="noopener" title="Retired Three.js WebGL 2 demo">Three.js Archive</a>
-      </div>
-    </header>
-
-    <!-- Floating bottom controls bar -->
-    <footer id="hud-bottom" class="hud-chrome">
-      <div class="controls-strip glass-pill">
-        <span><kbd>WASD</kbd> Walk</span>
-        <span><kbd>Shift</kbd> Jog</span>
-        <span><kbd>Click</kbd>/<kbd>RMB</kbd> Look</span>
-        <span><kbd>E</kbd> Interact</span>
-        <span><kbd>L</kbd> Overcast/Dusk</span>
-        <span><kbd>R</kbd> Rain</span>
-        <span><kbd>1–6</kbd> Warp</span>
-        <span><kbd>H</kbd> HUD</span>
-      </div>
-    </footer>
-
-    <!-- Controls modal -->
-    <div id="controls-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="controls-title">
-      <div class="modal-card glass-panel">
-        <div class="modal-head">
-          <h2 id="controls-title">Controls &amp; Locations</h2>
-          <button class="icon-close" data-close="controls-modal" type="button" aria-label="Close">&times;</button>
-        </div>
-        <div class="controls-grid">
-          <div><kbd>W A S D</kbd> / Arrows</div><div>Walk around the island</div>
-          <div><kbd>Shift</kbd></div><div>Jog faster</div>
-          <div><kbd>Click viewport</kbd> / <kbd>RMB</kbd></div><div>Mouse look (<kbd>Esc</kbd> unlocks cursor)</div>
-          <div><kbd>E</kbd></div><div>Talk to Thuan or Ruta, buy drinks, sit on Empty Lot bench</div>
-          <div><kbd>L</kbd></div><div>Toggle Overcast After-Rain &harr; Golden Coastal Dusk</div>
-          <div><kbd>R</kbd></div><div>Toggle coastal rain drizzle &amp; mist</div>
-          <div><kbd>1</kbd></div><div>Minato Shōten (みなと商店)</div>
-          <div><kbd>2</kbd></div><div>Main Street</div>
-          <div><kbd>3</kbd></div><div>R-WASH Coin Laundry</div>
-          <div><kbd>4</kbd></div><div>Minato Fisheries Co-op</div>
-          <div><kbd>5</kbd></div><div>Arrival Boat Quay &amp; Fuel Berth</div>
-          <div><kbd>6</kbd></div><div>Doraemon Empty Lot (空き地)</div>
-          <div><kbd>H</kbd></div><div>Show / hide in-game HUD bar</div>
-        </div>
-      </div>
-    </div>
-
-    <!-- Gallery lightbox modal -->
-    <div id="gallery-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="gallery-title">
-      <div class="modal-card gallery-card glass-panel">
-        <div class="modal-head">
-          <h2 id="gallery-title">Pass 11B Captured Stills</h2>
-          <button class="icon-close" data-close="gallery-modal" type="button" aria-label="Close">&times;</button>
-        </div>
-        <div class="gallery-stage">
-          <button id="gal-prev" class="gal-nav" type="button" aria-label="Previous still">&lsaquo;</button>
-          <figure class="gal-figure">
-            <img id="gal-img" src="gallery/01-island-cove-overview.jpg" alt="">
-            <figcaption id="gal-caption"></figcaption>
-          </figure>
-          <button id="gal-next" class="gal-nav" type="button" aria-label="Next still">&rsaquo;</button>
-        </div>
-        <div id="gal-thumbs" class="gal-thumbs"></div>
-      </div>
-    </div>
-  </div>
-
-  <script>
-    (() => {
-      const GALLERY = [
-        { src: "gallery/01-island-cove-overview.jpg", title: "Coastal Island Cove Overview" },
-        { src: "gallery/02-main-street-overcast.jpg", title: "Main Street — Overcast After Rain" },
-        { src: "gallery/03-harbour-wharf-dusk.jpg", title: "Harbour Wharf — Golden Dusk" },
-        { src: "gallery/04-shop-interior-wide.jpg", title: "Minato Shōten Interior" },
-        { src: "gallery/08-arrival-boat-quay.jpg", title: "Arrival Boat Quay (Berth 01)" },
-        { src: "gallery/12-doraemon-empty-lot.jpg", title: "Doraemon Empty Lot (空き地)" },
-        { src: "gallery/14-thuan-r08-shop-closeup.jpg", title: "Thuan r08 — Minato Shōten Counter" },
-        { src: "gallery/16-ruta-new-quay-closeup.jpg", title: "Ruta (Outfit 09) — Harbour Quay" },
-        { src: "gallery/17-ruta-face-knit-closeup.jpg", title: "Ruta — Ribbed Navy Knit & Waves" },
-      ];
-
-      const canvas = document.getElementById("unity-canvas");
-      const loadingOverlay = document.getElementById("loading-overlay");
-      const progressBar = document.getElementById("progress-bar");
-      const loadingStatus = document.getElementById("loading-status");
-      const loadingPct = document.getElementById("loading-pct");
-      const errorBanner = document.getElementById("error-banner");
-      const errorMessage = document.getElementById("error-message");
-      const shell = document.getElementById("unity-shell");
-
-      let unityInstance = null;
-      let dataBlobUrl = null;
-      let galIdx = 0;
-
-      function setProgress(fraction, label) {
-        const clamped = Math.max(0, Math.min(1, fraction));
-        progressBar.style.width = (clamped * 100).toFixed(1) + "%";
-        loadingPct.textContent = Math.round(clamped * 100) + "%";
-        if (label) loadingStatus.textContent = label;
-      }
-
-      function showError(msg) {
-        errorMessage.textContent = msg;
-        errorBanner.classList.remove("hidden");
-      }
-
-      document.getElementById("error-dismiss").addEventListener("click", () => {
-        errorBanner.classList.add("hidden");
-      });
-      document.getElementById("error-reload").addEventListener("click", () => {
-        location.replace(location.pathname + "?fresh=" + Date.now());
-      });
-
-      function openModal(id) {
-        document.getElementById(id).classList.remove("hidden");
-      }
-      function closeModal(id) {
-        document.getElementById(id).classList.add("hidden");
-      }
-
-      document.querySelectorAll("[data-close]").forEach((btn) => {
-        btn.addEventListener("click", () => closeModal(btn.getAttribute("data-close")));
-      });
-      document.querySelectorAll(".modal-backdrop").forEach((bd) => {
-        bd.addEventListener("click", (e) => {
-          if (e.target === bd) bd.classList.add("hidden");
-        });
-      });
-
-      // Build gallery thumbnails
-      const thumbsEl = document.getElementById("gal-thumbs");
-      const galImg = document.getElementById("gal-img");
-      const galCaption = document.getElementById("gal-caption");
-
-      function showGalleryItem(idx) {
-        galIdx = (idx + GALLERY.length) % GALLERY.length;
-        const item = GALLERY[galIdx];
-        galImg.src = item.src;
-        galImg.alt = item.title;
-        galCaption.textContent = `${galIdx + 1} / ${GALLERY.length} — ${item.title}`;
-        thumbsEl.querySelectorAll("button").forEach((b, i) => {
-          b.classList.toggle("active", i === galIdx);
-        });
-      }
-
-      GALLERY.forEach((item, i) => {
-        const b = document.createElement("button");
-        b.type = "button";
-        b.className = "gal-thumb";
-        const im = document.createElement("img");
-        im.src = item.src;
-        im.alt = item.title;
-        b.appendChild(im);
-        b.addEventListener("click", () => showGalleryItem(i));
-        thumbsEl.appendChild(b);
-      });
-      showGalleryItem(0);
-
-      document.getElementById("gal-prev").addEventListener("click", () => showGalleryItem(galIdx - 1));
-      document.getElementById("gal-next").addEventListener("click", () => showGalleryItem(galIdx + 1));
-      document.getElementById("btn-gallery").addEventListener("click", () => openModal("gallery-modal"));
-      document.getElementById("loading-gallery-btn").addEventListener("click", () => openModal("gallery-modal"));
-      document.getElementById("btn-controls").addEventListener("click", () => openModal("controls-modal"));
-
-      document.getElementById("btn-fullscreen").addEventListener("click", () => {
-        if (!document.fullscreenElement) {
-          (shell.requestFullscreen || canvas.requestFullscreen).call(shell).catch(() => {
-            if (unityInstance) unityInstance.SetFullscreen(1);
-          });
-        } else {
-          document.exitFullscreen().catch(() => {});
-        }
-      });
-
-      window.addEventListener("keydown", (e) => {
-        if (e.key === "Escape") {
-          closeModal("gallery-modal");
-          closeModal("controls-modal");
-        } else if (!document.getElementById("gallery-modal").classList.contains("hidden")) {
-          if (e.key === "ArrowLeft") showGalleryItem(galIdx - 1);
-          if (e.key === "ArrowRight") showGalleryItem(galIdx + 1);
-        }
-      });
-
-      function supportsWebGL2() {
-        try {
-          const testCanvas = document.createElement("canvas");
-          const gl = testCanvas.getContext("webgl2");
-          if (!gl) return false;
-          const lose = gl.getExtension("WEBGL_lose_context");
-          if (lose) lose.loseContext();
-          return true;
-        } catch (_) {
-          return false;
-        }
-      }
-
-      async function downloadOneChunkVerified(url, expectedBytes, baseLoaded, totalBytes) {
-        const totalMB = (totalBytes / (1024 * 1024)).toFixed(1);
-        for (let attempt = 0; attempt < 2; attempt++) {
-          const fetchOpts = attempt === 0 ? {} : { cache: "reload" };
-          const resp = await fetch(url, fetchOpts);
-          if (!resp.ok) throw new Error(`HTTP ${resp.status} loading ${url}`);
-
-          const slices = [];
-          let chunkBytes = 0;
-          if (resp.body && resp.body.getReader) {
-            const reader = resp.body.getReader();
-            while (true) {
-              const { done, value } = await reader.read();
-              if (done) break;
-              slices.push(value);
-              chunkBytes += value.byteLength;
-              const mb = ((baseLoaded + chunkBytes) / (1024 * 1024)).toFixed(1);
-              setProgress(0.82 * ((baseLoaded + chunkBytes) / totalBytes), `Downloading world data (${mb} / ${totalMB} MB)`);
-            }
-          } else {
-            const buf = new Uint8Array(await resp.arrayBuffer());
-            slices.push(buf);
-            chunkBytes = buf.byteLength;
-            const mb = ((baseLoaded + chunkBytes) / (1024 * 1024)).toFixed(1);
-            setProgress(0.82 * ((baseLoaded + chunkBytes) / totalBytes), `Downloading world data (${mb} / ${totalMB} MB)`);
-          }
-
-          if (!expectedBytes || chunkBytes === expectedBytes) {
-            return { slices, bytes: chunkBytes };
-          }
-
-          slices.length = 0;
-          if (attempt === 1) {
-            throw new Error(`Chunk size mismatch for ${url}: got ${chunkBytes} bytes, expected ${expectedBytes} bytes.`);
-          }
-          setProgress(0.82 * (baseLoaded / totalBytes), "Detected stale cached chunk \u2014 reloading fresh\u2026");
-        }
-        throw new Error(`Failed to fetch chunk: ${url}`);
-      }
-
-      async function fetchChunkedDataUrl(baseDir) {
-        const mResp = await fetch(`${baseDir}/data-manifest.json?t=${Date.now()}`, { cache: "no-store" });
-        if (!mResp.ok) throw new Error(`HTTP ${mResp.status} loading data-manifest.json`);
-        const manifest = await mResp.json();
-        const ver = encodeURIComponent(manifest.version || String(manifest.totalBytes));
-        const total = manifest.totalBytes;
-
-        // Native C++ zlib streaming gunzip bypasses Unity's JS pako Web Worker
-        // (fixes Safari Worker OOM -> TypeError: undefined is not an object 't.subarray')!
-        if (typeof DecompressionStream === "function" && typeof ReadableStream === "function") {
-          let loadedTotal = 0;
-          const compressedStream = new ReadableStream({
-            async start(controller) {
-              try {
-                for (let i = 0; i < manifest.chunks.length; i++) {
-                  const ch = manifest.chunks[i];
-                  const url = `${baseDir}/${ch.name}?v=${ver}`;
-                  const res = await downloadOneChunkVerified(url, ch.bytes, loadedTotal, total);
-                  loadedTotal += res.bytes;
-                  for (let j = 0; j < res.slices.length; j++) {
-                    controller.enqueue(res.slices[j]);
-                  }
-                  res.slices.length = 0; // Free current chunk slices right after enqueue!
-                }
-                if (loadedTotal !== total) {
-                  throw new Error(`Assembled data size mismatch: got ${loadedTotal} bytes, expected ${total} bytes.`);
-                }
-                setProgress(0.83, "Finishing native decompression\u2026");
-                controller.close();
-              } catch (err) {
-                controller.error(err);
-              }
-            }
-          });
-
-          const decompressedStream = compressedStream.pipeThrough(new DecompressionStream("gzip"));
-          const blob = await new Response(decompressedStream).blob();
-
-          // Verify uncompressed header literally matches UnityWebData1.0\0 so loader skips pako worker
-          const hdrBuf = await blob.slice(0, 16).arrayBuffer();
-          const hdr = new TextDecoder("utf-8").decode(hdrBuf);
-          if (hdr !== "UnityWebData1.0\0") {
-            throw new Error(`Unexpected decompressed data header: ${JSON.stringify(hdr)}`);
-          }
-
-          setProgress(0.84, "Starting WebGL runtime\u2026");
-          dataBlobUrl = URL.createObjectURL(blob);
-          return { dataUrl: dataBlobUrl, ver };
-        }
-
-        // Fallback for legacy browsers without DecompressionStream
-        const blobParts = [];
-        let loadedTotal = 0;
-        for (let i = 0; i < manifest.chunks.length; i++) {
-          const ch = manifest.chunks[i];
-          const url = `${baseDir}/${ch.name}?v=${ver}`;
-          const res = await downloadOneChunkVerified(url, ch.bytes, loadedTotal, total);
-          loadedTotal += res.bytes;
-          for (let j = 0; j < res.slices.length; j++) {
-            blobParts.push(res.slices[j]);
-          }
-          res.slices.length = 0;
-        }
-        if (loadedTotal !== total) {
-          blobParts.length = 0;
-          throw new Error(`Assembled data size mismatch: got ${loadedTotal} bytes, expected ${total} bytes.`);
-        }
-        setProgress(0.84, "Assembling WebGL asset package\u2026");
-        const blob = new Blob(blobParts, { type: manifest.mimeType || "application/octet-stream" });
-        blobParts.length = 0;
-        dataBlobUrl = URL.createObjectURL(blob);
-        return { dataUrl: dataBlobUrl, ver };
-      }
-
-      async function boot() {
-        try {
-          if (!supportsWebGL2()) {
-            const msg = "WebGL 2 is not available in this browser or tab. Please enable hardware acceleration or try a current Chrome, Safari, or Firefox window.";
-            loadingStatus.textContent = "WebGL 2 unavailable.";
-            showError(msg);
-            return;
-          }
-
-          const buildUrl = "Build";
-          const { dataUrl, ver } = await fetchChunkedDataUrl(buildUrl);
-
-          const script = document.createElement("script");
-          script.src = `${buildUrl}/webgl-build.loader.js?v=${ver}`;
-          script.onload = () => {
-            const config = {
-              arguments: [],
-              dataUrl: dataUrl,
-              frameworkUrl: `${buildUrl}/webgl-build.framework.js.unityweb?v=${ver}`,
-              codeUrl: `${buildUrl}/webgl-build.wasm.unityweb?v=${ver}`,
-              streamingAssetsUrl: "StreamingAssets",
-              cacheControl: (url) => (url && url.startsWith("blob:")) ? "no-store" : "must-revalidate",
-              companyName: "Johansson Animation Studios",
-              productName: "After the Rain",
-              productVersion: "0.1.0-pass14",
-              matchWebGLToCanvasSize: true,
-              devicePixelRatio: Math.min(window.devicePixelRatio || 1, 1.5),
-              showBanner: (msg, type) => {
-                if (type === "error") showError(msg);
-                else console.warn(`[Unity ${type}]`, msg);
-              },
-            };
-
-            createUnityInstance(canvas, config, (p) => {
-              const label = p < 0.9 ? "Decompressing & loading WebGL runtime\u2026" : "Starting Coastal Island\u2026";
-              setProgress(0.84 + 0.16 * p, label);
-            }).then((instance) => {
-              unityInstance = instance;
-              if (dataBlobUrl) {
-                try { URL.revokeObjectURL(dataBlobUrl); } catch (_) {}
-                dataBlobUrl = null;
-              }
-              setProgress(1, "Ready");
-              loadingOverlay.classList.add("fade-out");
-              setTimeout(() => { loadingOverlay.style.display = "none"; }, 520);
-            }).catch((err) => {
-              console.error(err);
-              const detail = (err && err.message) ? err.message : String(err);
-              loadingStatus.textContent = "Failed to initialize WebGL.";
-              showError(`Unity WebGL initialization failed: ${detail}`);
-            });
-          };
-          script.onerror = () => {
-            loadingStatus.textContent = "Could not load Unity WebGL loader.";
-            showError("Failed to fetch Build/webgl-build.loader.js");
-          };
-          document.body.appendChild(script);
-        } catch (err) {
-          console.error(err);
-          const detail = (err && err.message) ? err.message : String(err);
-          loadingStatus.textContent = "Download failed.";
-          showError(detail);
-        }
-      }
-
-      window.addEventListener("beforeunload", () => {
-        if (dataBlobUrl) {
-          try { URL.revokeObjectURL(dataBlobUrl); } catch (_) {}
-        }
-      });
-
-      boot();
-    })();
-  </script>
-</body>
+    <script type="module" src="./src/main.js"></script>
+  </body>
 </html>

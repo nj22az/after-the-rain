@@ -1,0 +1,389 @@
+import * as THREE from '../vendor/three.module.js';
+import {
+  SEA_LEVEL_Y,
+  u2t,
+  uYaw,
+  computeIslandHeightU,
+  distanceToApproachRoadU,
+  evaluateApproachRoad,
+  mulberry32,
+} from './coords.js';
+import { enhanceGltfMaterials } from './materials.js';
+
+function addCatenaryWire(parent, name, a, b, sag, radius, mat, segs = 12) {
+  const pts = [];
+  for (let i = 0; i <= segs; i++) {
+    const t = i / segs;
+    const p = new THREE.Vector3().lerpVectors(a, b, t);
+    p.y -= 4 * sag * t * (1 - t);
+    pts.push(p);
+  }
+  const m = new THREE.Mesh(
+    new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), segs, radius, 5, false),
+    mat
+  );
+  m.name = name;
+  parent.add(m);
+}
+
+/**
+ * Turn a loaded GLB prototype into one or more THREE.InstancedMesh objects
+ * (massive draw-call reduction for 400+ forest trees & understory on Safari/iOS!).
+ */
+function buildInstancedFromProto(protoScene, transforms, name, castShadow = true) {
+  if (!protoScene || transforms.length === 0) return [];
+  protoScene.updateMatrixWorld(true);
+  const protoInv = new THREE.Matrix4().copy(protoScene.matrixWorld).invert();
+  const out = [];
+  const dummy = new THREE.Matrix4();
+  const finalM = new THREE.Matrix4();
+
+  protoScene.traverse((obj) => {
+    if (!obj.isMesh || !obj.geometry) return;
+    const localMat = new THREE.Matrix4().multiplyMatrices(protoInv, obj.matrixWorld);
+    const inst = new THREE.InstancedMesh(obj.geometry, obj.material, transforms.length);
+    inst.name = `${name}_${obj.name}`;
+    inst.castShadow = castShadow;
+    inst.receiveShadow = true;
+    for (let i = 0; i < transforms.length; i++) {
+      dummy.compose(transforms[i].pos, transforms[i].quat, transforms[i].scale);
+      finalM.multiplyMatrices(dummy, localMat);
+      inst.setMatrixAt(i, finalM);
+    }
+    inst.instanceMatrix.needsUpdate = true;
+    out.push(inst);
+  });
+  return out;
+}
+
+export async function loadNatureAndProps(scene, gltfLoader, mats, colliders, interactables, onStatus) {
+  const root = new THREE.Group();
+  root.name = 'Coastal_Nature_And_Props';
+  scene.add(root);
+
+  const loadEnv = (name) =>
+    new Promise((resolve) => {
+      gltfLoader.load(
+        `./assets/models/env/${name}.glb`,
+        (g) => {
+          // Strip duplicate '_aged' showcase variant bundled inside fire_hydrant.glb
+          if (name === 'fire_hydrant') {
+            g.scene.traverse((o) => {
+              if (o.name && o.name.toLowerCase().includes('_aged')) o.visible = false;
+            });
+          }
+          enhanceGltfMaterials(g.scene, `Env/${name}`, true, true);
+          resolve(g.scene);
+        },
+        undefined,
+        () => resolve(null)
+      );
+    });
+  const loadModel = (name) =>
+    new Promise((resolve) => {
+      gltfLoader.load(
+        `./assets/models/${name}.glb`,
+        (g) => {
+          enhanceGltfMaterials(g.scene, name, true, true);
+          resolve(g.scene);
+        },
+        undefined,
+        () => resolve(null)
+      );
+    });
+
+  const placeGrounded = (proto, nm, ux, uy, uz, yawDeg, scale = 1.0, addCol = false) => {
+    if (!proto) return null;
+    const inst = proto.clone(true);
+    inst.name = nm;
+    inst.position.copy(u2t(ux, uy, uz));
+    inst.rotation.y = uYaw(yawDeg);
+    inst.scale.setScalar(scale);
+    root.add(inst);
+    inst.updateMatrixWorld(true);
+    const b = new THREE.Box3().setFromObject(inst);
+    inst.position.y += uy - b.min.y;
+    inst.updateMatrixWorld(true);
+    if (addCol) colliders.push({ name: `Col_${nm}`, box: new THREE.Box3().setFromObject(inst) });
+    return inst;
+  };
+
+  // Batch 1: Piers, poles, street props & Empty Lot bench
+  onStatus?.('Loading piers, poles & street props…');
+  const [
+    pier1, pier2, pier3, dockHw, lifebuoy, oceanBuoy,
+    polePlain, poleTrans, coveredCar, hydrant, gen, handTruck,
+    barrel, crate, tyre, propane, jRed, jGreen, bench,
+  ] = await Promise.all([
+    loadEnv('pier_section_01'), loadEnv('pier_section_02'), loadEnv('pier_section_03'),
+    loadModel('dock_hardware'), loadEnv('lifebuoy'), loadEnv('ocean_buoy'),
+    loadEnv('pole_plain'), loadEnv('pole_transformer'),
+    loadEnv('covered_car'), loadEnv('fire_hydrant'), loadEnv('portable_generator'), loadEnv('hand_truck'),
+    loadEnv('barrel_01'), loadEnv('plastic_crate_01'), loadEnv('old_tyre'),
+    loadEnv('propane_tank'), loadEnv('metal_jerrycan'), loadEnv('metal_jerrycan_green'),
+    loadEnv('wooden_bench'),
+  ]);
+
+  // Modular PolyHaven Wooden Pier extension + Lower East Boarding Stage
+  const piers = [pier1, pier2, pier3];
+  const placePier = (proto, nm, ux, uz, yawDeg, targetTopY, sc) => {
+    if (!proto) return;
+    const go = proto.clone(true);
+    go.name = nm;
+    go.position.copy(u2t(ux, 0, uz));
+    go.rotation.y = uYaw(yawDeg);
+    go.scale.setScalar(sc);
+    root.add(go);
+    go.updateMatrixWorld(true);
+    const pb = new THREE.Box3().setFromObject(go);
+    const deckFromMax = pb.max.y - 1.07 * sc;
+    go.position.y += targetTopY - deckFromMax;
+  };
+  for (let i = 0; i < 3; i++) {
+    placePier(piers[i % 3], `PierExt_W_${i}`, -4.2, -23.1 - i * 3.1, 0, 0.04, 1.05);
+    placePier(piers[(i + 1) % 3], `PierExt_E_${i}`, -1.6, -23.1 - i * 3.1, 180, 0.04, 1.05);
+  }
+  for (let i = 0; i < 4; i++) {
+    placePier(piers[i % 3], `BoatStage_${i}`, 2.1, -14.6 - i * 3.0, 0, -0.52, 1.0);
+  }
+
+  // Mooring bollards along wharf & quay
+  if (dockHw) {
+    for (let hx = -32; hx <= 40; hx += 12) placeGrounded(dockHw, `DockHw_${hx}`, hx, 0.06, -7.85, 0, 0.9);
+    const bPts = [
+      [2.95, -0.50, -13.6], [2.95, -0.50, -21.8],
+      [-6.15, 0.06, -16.8], [-1.20, 0.02, -29.2],
+    ];
+    bPts.forEach(([x, y, z], i) => placeGrounded(dockHw, `QuayBollard_${i}`, x, y, z, 0, 0.92));
+  }
+  if (lifebuoy) {
+    const lb = lifebuoy.clone(true);
+    lb.position.copy(u2t(0.55, 1.05, -15.6));
+    lb.rotation.y = uYaw(90);
+    root.add(lb);
+  }
+  let buoyObj = null;
+  if (oceanBuoy) {
+    buoyObj = oceanBuoy.clone(true);
+    buoyObj.name = 'Cove_Channel_Buoy';
+    buoyObj.position.copy(u2t(-22, SEA_LEVEL_Y - 0.55, -38));
+    buoyObj.rotation.set(THREE.MathUtils.degToRad(2), uYaw(24), THREE.MathUtils.degToRad(-3));
+    buoyObj.scale.setScalar(1.45);
+    root.add(buoyObj);
+  }
+
+  // Utility poles + catenary overhead power lines along Main Street & East approach curve
+  const poleXs = [-47.0, -12.5, 15.0, 40.5];
+  const mainTops = [];
+  poleXs.forEach((px, i) => {
+    const proto = i % 2 === 1 ? poleTrans : polePlain;
+    const p = placeGrounded(proto, `UtilityPole_${i}`, px, 0.08, 2.65, 0, 1.36);
+    if (p) {
+      const pb = new THREE.Box3().setFromObject(p);
+      const c = pb.getCenter(new THREE.Vector3());
+      mainTops.push(new THREE.Vector3(c.x, pb.max.y - 0.55, c.z));
+    }
+  });
+  for (let i = 0; i < mainTops.length - 1; i++) {
+    for (const zOff of [-0.42, 0.42]) {
+      const a = mainTops[i].clone().add(new THREE.Vector3(0, 0, zOff));
+      const b = mainTops[i + 1].clone().add(new THREE.Vector3(0, 0, zOff));
+      addCatenaryWire(root, `PowerWire_${i}_${zOff}`, a, b, 0.42, 0.018, mats.wireDark);
+    }
+  }
+  const curveTops = mainTops.length ? [mainTops[mainTops.length - 1]] : [];
+  for (const pu of [0.24, 0.50, 0.78]) {
+    const s = evaluateApproachRoad(pu);
+    const yawDeg = THREE.MathUtils.radToDeg(Math.atan2(s.tangentU.x, s.tangentU.z));
+    const p = placeGrounded(polePlain, `CurvePole_${pu}`, s.posU.x + s.rightU.x * 4.35, s.posU.y, s.posU.z + s.rightU.z * 4.35, yawDeg, 1.36);
+    if (p) {
+      const pb = new THREE.Box3().setFromObject(p);
+      const c = pb.getCenter(new THREE.Vector3());
+      curveTops.push(new THREE.Vector3(c.x, pb.max.y - 0.55, c.z));
+    }
+  }
+  for (let i = 0; i < curveTops.length - 1; i++) {
+    for (const zOff of [-0.35, 0.35]) {
+      addCatenaryWire(root, `CurveWire_${i}`, curveTops[i].clone().add(new THREE.Vector3(0, 0, zOff)), curveTops[i + 1].clone().add(new THREE.Vector3(0, 0, zOff)), 0.48, 0.018, mats.wireDark);
+    }
+  }
+
+  // Street & harbour dressing props
+  placeGrounded(coveredCar, 'Parked_CoveredCar', -30.1, 0.08, 11.2, 0, 1.0, true);
+  placeGrounded(hydrant, 'FireHydrant_W', -8.4, 0.08, 2.55, 0, 0.95);
+  placeGrounded(hydrant, 'FireHydrant_E', 17.8, 0.08, 2.55, 180, 0.95);
+  placeGrounded(gen, 'Coop_Generator', 14.6, 0.08, 7.6, 16, 1.0, true);
+  placeGrounded(handTruck, 'Coop_HandTruck', 16.0, 0.08, 7.2, -32, 1.0);
+  placeGrounded(barrel, 'Coop_OilDrum_1', 18.6, 0.08, 7.4, 12, 1.0, true);
+  placeGrounded(barrel, 'Coop_OilDrum_2', 19.25, 0.08, 7.2, -25, 1.0, true);
+  placeGrounded(crate, 'Coop_FishCrate_1', 17.1, 0.08, 7.8, 8, 1.25);
+  placeGrounded(crate, 'Coop_FishCrate_2', 17.1, 0.40, 7.8, -10, 1.25);
+  placeGrounded(tyre, 'Coop_SpareTyre', 31.2, 0.08, 7.8, 0, 1.1);
+  placeGrounded(propane, 'RWash_Propane_1', 10.35, 0.08, 9.2, 20, 1.15);
+  placeGrounded(propane, 'RWash_Propane_2', 10.75, 0.08, 9.25, -15, 1.15);
+  placeGrounded(propane, 'Shop_Propane_1', -7.05, 0.08, 6.2, 10, 1.15);
+  placeGrounded(jRed, 'Shop_FuelCan', -7.05, 0.08, 5.55, -25, 1.0);
+  placeGrounded(jRed, 'Fuel_Jerrycan_Red', 7.72, 0.14, -6.75, -18, 1.0);
+  placeGrounded(jGreen, 'Fuel_Jerrycan_Green', 8.08, 0.14, -6.82, 12, 1.0);
+  placeGrounded(barrel, 'Fuel_OilDrum', 8.85, 0.06, -7.05, 35, 1.0);
+
+  // Ferry Waiting Shelter bench + Doraemon Empty Lot bench & clutter
+  placeGrounded(bench, 'Shelter_WaitingBench', -5.55, 0.06, -13.8, 90, 1.45);
+  const akBench = placeGrounded(bench, 'Akichi_Bench', -34.4, 0.11, 9.5, -90, 1.40, true);
+  if (akBench) {
+    interactables.push({
+      id: 'Akichi_Bench',
+      kind: 'sit',
+      prompt: 'Sit by the pipes (空き地)',
+      pos: u2t(-34.4, 0.7, 9.5),
+      lookTarget: u2t(-40.8, 1.35, 12.4),
+      range: 2.8,
+    });
+  }
+  placeGrounded(tyre, 'Akichi_Tyre_1', -44.6, 0.11, 14.3, 18, 1.05);
+  placeGrounded(tyre, 'Akichi_Tyre_2', -44.1, 0.11, 13.7, -34, 1.05);
+  placeGrounded(crate, 'Akichi_Crate', -34.5, 0.11, 14.8, 14, 1.25, true);
+  placeGrounded(barrel, 'Akichi_Drum', -45.0, 0.11, 15.3, 28, 1.0, true);
+
+  // Batch 2: Coastal Cliffs, Rocks & Instanced PolyHaven Forest (drawn in minimal WebGL draw calls!)
+  onStatus?.('Planting coastal forest & headlands…');
+  const [cliff1, cliff2, crocks, moss1, moss2, bould, firA, firB, pineA, pineB, broad1, broad2, fernB, shrubA, shrubB] =
+    await Promise.all([
+      loadEnv('coastal_cliff_01'), loadEnv('coastal_cliff_02'), loadEnv('coast_rocks_01'),
+      loadEnv('rock_moss_01'), loadEnv('rock_moss_02'), loadEnv('boulder_01'),
+      loadEnv('fir_tree_a'), loadEnv('fir_tree_b'), loadEnv('pine_tree_a'), loadEnv('pine_tree_b'),
+      loadEnv('island_tree_01'), loadEnv('island_tree_02'),
+      loadEnv('fern_02_b'), loadEnv('shrub_02_a'), loadEnv('shrub_02_b'),
+    ]);
+
+  const placeAbs = (proto, nm, ux, uy, uz, yawDeg, scale) => {
+    if (!proto) return;
+    const go = proto.clone(true);
+    go.name = nm;
+    go.position.copy(u2t(ux, uy, uz));
+    go.rotation.y = uYaw(yawDeg);
+    go.scale.setScalar(scale);
+    root.add(go);
+  };
+  placeAbs(cliff1, 'West_Headland_Cliff', -72, -1.6, -18, 68, 0.72);
+  placeAbs(cliff2, 'West_Headland_Cliff2', -66, -1.4, -44, 108, 1.05);
+  placeAbs(cliff1, 'East_Headland_Cliff', 86, -1.6, -20, -72, 0.74);
+  placeAbs(cliff2, 'East_Headland_Cliff2', 76, -1.4, -44, -104, 1.05);
+  placeAbs(crocks, 'West_Shore_Rocks', -60, -2.0, -20, 18, 0.55);
+  placeAbs(crocks, 'East_Shore_Rocks', 62, -2.0, -18, 196, 0.58);
+
+  // Corner & Empty Lot ferns/shrubs/stones
+  placeGrounded(shrubA, 'CornerShrub_ShopW', -8.4, 0.08, 4.6, 24, 0.85);
+  placeGrounded(shrubB, 'CornerShrub_RWashE', 10.6, 0.08, 12.2, 112, 0.78);
+  placeGrounded(fernB, 'CornerFern_Shop', -7.4, 0.08, 4.4, 45, 1.55);
+  placeGrounded(shrubA, 'Akichi_Shrub_NW', -44.9, 0.11, 15.6, 35, 1.15);
+  placeGrounded(shrubB, 'Akichi_Shrub_NE', -34.1, 0.11, 15.4, 140, 1.10);
+  placeGrounded(fernB, 'Akichi_Fern_Pipe1', -38.9, 0.11, 13.6, 48, 1.85);
+  placeGrounded(fernB, 'Akichi_Fern_Pipe2', -43.0, 0.11, 12.1, 172, 1.75);
+  placeAbs(moss1, 'Akichi_Rock_1', -42.8, 0.03, 13.8, 25, 0.55);
+  placeAbs(moss2, 'Akichi_Rock_2', -38.4, 0.03, 14.4, 115, 0.48);
+
+  // Normalize tree prototypes and scatter via THREE.InstancedMesh (~190 crisp trees -> lush + mobile-fast!)
+  const treeDefs = [
+    { p: firA, h: 12.8, list: [] },
+    { p: firB, h: 11.2, list: [] },
+    { p: pineA, h: 12.4, list: [] },
+    { p: pineB, h: 10.4, list: [] },
+    { p: broad1, h: 10.6, list: [] },
+    { p: broad2, h: 9.2, list: [] },
+  ].filter((t) => t.p);
+  treeDefs.forEach((td) => {
+    td.p.updateMatrixWorld(true);
+    const h = Math.max(0.25, new THREE.Box3().setFromObject(td.p).getSize(new THREE.Vector3()).y);
+    td.normScale = td.h / h;
+  });
+
+  const rng = mulberry32(1989);
+  const euler = new THREE.Euler();
+  const makeXform = (ux, uy, uz, rx, ry, rz, s) => ({
+    pos: u2t(ux, uy, uz),
+    quat: new THREE.Quaternion().setFromEuler(euler.set(rx, ry, rz)),
+    scale: new THREE.Vector3(s, s, s),
+  });
+
+  let placed = 0;
+  for (let i = 0; i < 360 && placed < 95; i++) {
+    const wx = -78 + rng() * 158;
+    const wz = 28.8 + rng() * 27.0;
+    if (distanceToApproachRoadU(wx, wz).dist < 6.2) continue;
+    const wy = computeIslandHeightU(wx, wz);
+    if (wy < 0.05) continue;
+    const td = treeDefs[Math.floor(rng() * treeDefs.length)];
+    td.list.push(makeXform(wx, wy - 0.65, wz, (rng() - 0.5) * 0.08, rng() * Math.PI * 2, (rng() - 0.5) * 0.08, td.normScale * (0.94 + rng() * 0.48)));
+    placed++;
+  }
+  for (let i = 0; i < 700 && placed < 195; i++) {
+    const wx = -118 + rng() * 240;
+    const wz = -52 + rng() * 168;
+    const onBack = wz > 42;
+    const onHead = Math.abs(wx - 2) > 56 && wz > -48;
+    if (!onBack && !onHead) continue;
+    if (distanceToApproachRoadU(wx, wz).dist < 6.2) continue;
+    const wy = computeIslandHeightU(wx, wz);
+    if (wy < 1.8) continue;
+    const idx = rng() < 0.68 ? Math.floor(rng() * Math.min(4, treeDefs.length)) : Math.min(treeDefs.length - 1, 4 + Math.floor(rng() * 2));
+    const td = treeDefs[idx];
+    td.list.push(makeXform(wx, wy - 0.75, wz, (rng() - 0.5) * 0.09, rng() * Math.PI * 2, (rng() - 0.5) * 0.09, td.normScale * (0.92 + rng() * 0.56)));
+    placed++;
+  }
+  treeDefs.forEach((td, i) => {
+    for (const im of buildInstancedFromProto(td.p, td.list, `Forest_${i}`, false)) {
+      root.add(im);
+    }
+  });
+
+  // Understory ferns & shrubs
+  const underDefs = [
+    { p: fernB, s: 2.2, list: [] },
+    { p: shrubA, s: 1.35, list: [] },
+    { p: shrubB, s: 1.45, list: [] },
+  ].filter((u) => u.p);
+  for (let i = 0; i < 95; i++) {
+    const wx = -64 + rng() * 132;
+    const wz = 27.8 + rng() * 20.0;
+    if (distanceToApproachRoadU(wx, wz).dist < 5.6) continue;
+    const wy = computeIslandHeightU(wx, wz);
+    if (wy < -0.1) continue;
+    const ud = underDefs[Math.floor(rng() * underDefs.length)];
+    ud.list.push(makeXform(wx, wy - 0.18, wz, 0, rng() * Math.PI * 2, 0, ud.s * (0.75 + rng() * 0.7)));
+  }
+  underDefs.forEach((ud, i) => {
+    for (const im of buildInstancedFromProto(ud.p, ud.list, `Under_${i}`, false)) {
+      root.add(im);
+    }
+  });
+
+  // Mossy boulders instanced
+  const rockDefs = [
+    { p: moss1, list: [] },
+    { p: moss2, list: [] },
+    { p: bould, list: [] },
+  ].filter((r) => r.p);
+  for (let i = 0; i < 48; i++) {
+    let wx, wz;
+    if (i < 32) {
+      wx = -64 + rng() * 130;
+      wz = 27.5 + rng() * 18.0;
+    } else {
+      const east = i % 2 === 0;
+      wx = east ? 55 + rng() * 22 : -54 - rng() * 22;
+      wz = -28 + rng() * 52;
+    }
+    if (distanceToApproachRoadU(wx, wz).dist < 6.2) continue;
+    const wy = computeIslandHeightU(wx, wz);
+    const rd = rockDefs[i % rockDefs.length];
+    rd.list.push(makeXform(wx, wy - 0.35, wz, (rng() - 0.5) * 0.15, rng() * Math.PI * 2, (rng() - 0.5) * 0.15, 0.75 + rng() * 1.15));
+  }
+  rockDefs.forEach((rd, i) => {
+    for (const im of buildInstancedFromProto(rd.p, rd.list, `Rock_${i}`, false)) {
+      root.add(im);
+    }
+  });
+
+  return { root, buoyObj };
+}
