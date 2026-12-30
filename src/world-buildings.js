@@ -522,38 +522,166 @@ export async function loadHarbourProps(scene, gltfLoader, mats, colliders, inter
     lampAnchors.push({ pos: fuelLampPos, color: 0xffe6b0, duskI: 12, dayI: 0, distance: 11 });
   }
 
-  const vendGlowPos = u2t(12.0, 1.65, 4.45);
-  addGlowPool(scene, mats.baked.glowHalo, vendGlowPos, 0.08, 0xe8f4ff, 1.45, 3.8, 0.46, 0.08, lampGlows);
-  lampAnchors.push({ pos: vendGlowPos, color: 0xeef6ff, duskI: 5.0, dayI: 1.0, distance: 9, isVending: true });
+  // ── Vending Machines + Recycle Bin Flush Against R-WASH East Wall Under Lean-To Canopy Roof ──
+  const xWall = rwashBounds ? rwashBounds.max.x : 9.933;
+  const apronY = 0.08;
+  const plinthTopY = 0.14;
+  const zMinCan = -8.82;
+  const zMaxCan = -5.08;
+  const lenZCan = zMaxCan - zMinCan; // 3.74 m
+  const zMidCan = (zMinCan + zMaxCan) * 0.5;
+  const projX = 1.92;
+  const xOuter = xWall + projX;
+  const yWallLedger = 2.62;
+  const yEave = 2.34;
+
+  const canopy = new THREE.Group();
+  canopy.name = 'Vending_Canopy_Shelter';
+
+  // Concrete machine plinth pad flush to R-WASH East wall
+  const plinth = new THREE.Mesh(new THREE.BoxGeometry(0.88, plinthTopY - apronY, 3.46), mats.concreteWall);
+  plinth.position.set(xWall + 0.44, apronY + (plinthTopY - apronY) * 0.5, -6.95);
+  plinth.receiveShadow = true;
+  plinth.castShadow = false;
+  canopy.add(plinth);
+
+  // Soft contact-shadow pad grounding the covered vending bay
+  if (mats.contactShadowMat) {
+    const cPad = new THREE.Mesh(new THREE.PlaneGeometry(1.9, 3.8), mats.contactShadowMat);
+    cPad.rotation.x = -Math.PI / 2;
+    cPad.position.set(xWall + 0.90, apronY + 0.015, -6.95);
+    canopy.add(cPad);
+  }
+
+  // Wall ledger beam bolted flush to R-WASH East wall
+  const ledger = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.14, lenZCan), mats.oldSteel);
+  ledger.position.set(xWall + 0.05, yWallLedger, zMidCan);
+  ledger.castShadow = true;
+  canopy.add(ledger);
+
+  // Two outer corner galvanized steel posts + bolted base plates + knee braces
+  const postX = xOuter - 0.10;
+  for (const pz of [zMinCan + 0.14, zMaxCan - 0.14]) {
+    const bPlate = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.03, 0.18), mats.oldSteel);
+    bPlate.position.set(postX, apronY + 0.015, pz);
+    canopy.add(bPlate);
+
+    const postH = yEave - apronY;
+    const post = new THREE.Mesh(new THREE.BoxGeometry(0.075, postH, 0.075), mats.galvSteel);
+    post.position.set(postX, apronY + postH * 0.5, pz);
+    post.castShadow = true;
+    canopy.add(post);
+
+    // Diagonal knee brace from post (y=1.92) up to outer rafter/eave beam (y=2.34)
+    const braceStart = new THREE.Vector3(postX, 1.92, pz);
+    const braceDirZ = pz < zMidCan ? 0.42 : -0.42;
+    const braceEnd = new THREE.Vector3(postX, yEave - 0.02, pz + braceDirZ);
+    const bDiff = new THREE.Vector3().subVectors(braceEnd, braceStart);
+    const brace = new THREE.Mesh(new THREE.BoxGeometry(0.045, bDiff.length(), 0.045), mats.oldSteel);
+    brace.position.addVectors(braceStart, braceEnd).multiplyScalar(0.5);
+    brace.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), bDiff.normalize());
+    brace.castShadow = true;
+    canopy.add(brace);
+  }
+
+  // Outer eave header beam resting flush atop the two steel posts
+  const eaveBeam = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.11, lenZCan), mats.oldSteel);
+  eaveBeam.position.set(postX, yEave + 0.01, zMidCan);
+  eaveBeam.castShadow = true;
+  canopy.add(eaveBeam);
+
+  // 4 sloped transverse steel rafters spanning wall ledger → outer eave
+  const slopeRise = yWallLedger - yEave;
+  const slopeAngle = Math.atan2(slopeRise, projX);
+  const rafterLen = Math.hypot(projX - 0.04, slopeRise);
+  for (let ri = 0; ri < 4; ri++) {
+    const rz = THREE.MathUtils.lerp(zMinCan + 0.14, zMaxCan - 0.14, ri / 3);
+    const rafter = new THREE.Mesh(new THREE.BoxGeometry(rafterLen, 0.07, 0.055), mats.oldSteel);
+    rafter.position.set(xWall + 0.04 + (projX - 0.08) * 0.5, (yWallLedger + yEave) * 0.5, rz);
+    rafter.rotation.z = -slopeAngle;
+    rafter.castShadow = true;
+    canopy.add(rafter);
+  }
+
+  // Sloped corrugated galvanized steel roof sheet + dark fascia trim
+  const roofW = (projX + 0.18) / Math.cos(slopeAngle);
+  const roofMat = mats.roofMetal.clone();
+  roofMat.side = THREE.DoubleSide;
+  const roofSheet = new THREE.Mesh(new THREE.BoxGeometry(roofW, 0.06, lenZCan + 0.16), roofMat);
+  roofSheet.position.set(xWall + (projX + 0.08) * 0.5, (yWallLedger + yEave) * 0.5 + 0.065, zMidCan);
+  roofSheet.rotation.z = -slopeAngle;
+  roofSheet.castShadow = true;
+  roofSheet.receiveShadow = true;
+  canopy.add(roofSheet);
+
+  // Rain gutter along East eave + vertical galvanized downspout on North post
+  const gutter = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.08, lenZCan + 0.16), mats.oldSteel);
+  gutter.position.set(xOuter + 0.08, yEave - 0.02, zMidCan);
+  canopy.add(gutter);
+  const spoutH = yEave - apronY - 0.06;
+  const spout = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, spoutH, 8), mats.galvSteel);
+  spout.position.set(postX + 0.08, apronY + spoutH * 0.5, zMinCan + 0.14);
+  canopy.add(spout);
+
+  // Slim wall-edge flashing against R-WASH wall so rain stays out
+  const flash = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.08, lenZCan + 0.16), mats.oldSteel);
+  flash.position.set(xWall + 0.04, yWallLedger + 0.09, zMidCan);
+  canopy.add(flash);
+
+  // Under-canopy fluorescent strip fixture + soft glow sprite/ground pool (zero extra PointLights!)
+  const fxX = xWall + 1.05;
+  const fxZ = -6.70;
+  const fxHousing = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.06, 1.55), mats.oldSteel);
+  fxHousing.position.set(fxX, 2.47, fxZ);
+  canopy.add(fxHousing);
+  const fxTube = new THREE.Mesh(
+    new THREE.BoxGeometry(0.09, 0.035, 1.44),
+    new THREE.MeshStandardMaterial({ color: 0xf6fbff, emissive: 0xe6f3ff, emissiveIntensity: 1.55, roughness: 0.18 })
+  );
+  fxTube.position.set(fxX, 2.435, fxZ);
+  canopy.add(fxTube);
+
+  const vendGlowPos = new THREE.Vector3(xWall + 1.25, 2.28, fxZ);
+  addGlowPool(canopy, mats.baked.glowHalo, vendGlowPos, apronY, 0xe8f4ff, 1.85, 4.2, 0.52, 0.08, lampGlows);
+  lampAnchors.push({ pos: vendGlowPos, color: 0xeef6ff, duskI: 6.5, dayI: 1.2, distance: 10, isVending: true });
+
+  scene.add(canopy);
 
   const vendSpecs = [
-    { g: vendRedG, name: 'Vending_MinatoDrinks_Red', ux: 11.35, uz: 6.45, items: ['塩サイダー (¥140)', '桃里白桃 (¥150)', '朝森珈琲 (¥130)', 'コーンスープ (¥150)'], prompt: 'Buy drink (みなとドリンク)' },
-    { g: vendBlueG, name: 'Vending_Shiokaze_Blue', ux: 12.60, uz: 6.45, items: ['海風水 (¥110)', '港緑茶 (¥130)', '塩スポーツ (¥150)', 'アイスティー (¥140)'], prompt: 'Buy cold drink (潮風飲料)' },
-    { g: vendBinG, name: 'Vending_RecycleBin', ux: 13.52, uz: 6.45, items: null, prompt: null },
+    { g: vendRedG, name: 'Vending_MinatoDrinks_Red', tx: xWall + 0.40, tz: -5.95, items: ['塩サイダー (¥140)', '桃里白桃 (¥150)', '朝森珈琲 (¥130)', 'コーンスープ (¥150)'], prompt: 'Buy drink (みなとドリンク)' },
+    { g: vendBlueG, name: 'Vending_Shiokaze_Blue', tx: xWall + 0.40, tz: -7.18, items: ['海風水 (¥110)', '港緑茶 (¥130)', '塩スポーツ (¥150)', 'アイスティー (¥140)'], prompt: 'Buy cold drink (潮風飲料)' },
+    { g: vendBinG, name: 'Vending_RecycleBin', tx: xWall + 0.29, tz: -8.10, items: null, prompt: null },
   ];
   for (const vs of vendSpecs) {
     if (!vs.g) continue;
     const vg = vs.g.scene;
     vg.name = vs.name;
     enhanceGltfMaterials(vg, vs.name, false, true);
-    vg.position.copy(u2t(vs.ux, 0.08, vs.uz));
+    vg.rotation.y = Math.PI / 2;
+    vg.position.set(vs.tx, plinthTopY, vs.tz);
     scene.add(vg);
     vg.updateMatrixWorld(true);
     const vb = new THREE.Box3().setFromObject(vg);
-    vg.position.y += 0.08 - vb.min.y;
-    addContactPad(scene, mats, vs.ux, 0.08, vs.uz, 1.55, 1.25);
+    vg.position.y += plinthTopY - vb.min.y;
     if (vs.items) {
       interactables.push({
         id: vs.name,
         kind: 'vending',
         prompt: vs.prompt,
-        pos: u2t(vs.ux, 1.1, vs.uz - 0.5),
+        pos: new THREE.Vector3(xWall + 1.05, 1.15, vs.tz),
         range: 2.8,
         items: vs.items,
         vendingFlash,
       });
     }
   }
+  colliders.push({
+    name: 'Vending_Bank_Col',
+    box: new THREE.Box3(
+      new THREE.Vector3(xWall, apronY, -8.42),
+      new THREE.Vector3(xWall + 0.82, 2.10, -5.32)
+    ),
+  });
 
   if (dokanG) {
     const dk = dokanG.scene;

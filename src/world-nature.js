@@ -220,8 +220,8 @@ export async function loadNatureAndProps(scene, gltfLoader, mats, colliders, int
   // Street & harbour dressing props (warehouses & Co-op clutter removed!)
   placeGrounded(coveredCar, 'Parked_CoveredCar', -30.1, 0.08, 22.0, 0, 1.0, true);
   placeGrounded(hydrant, 'FireHydrant_W', -8.4, 0.08, 2.55, 0, 0.95);
-  placeGrounded(propane, 'RWash_Propane_1', 10.35, 0.08, 9.2, 20, 1.15);
-  placeGrounded(propane, 'RWash_Propane_2', 10.75, 0.08, 9.25, -15, 1.15);
+  placeGrounded(propane, 'RWash_Propane_1', 10.22, 0.08, 10.55, 20, 1.15);
+  placeGrounded(propane, 'RWash_Propane_2', 10.22, 0.08, 11.15, -15, 1.15);
   placeGrounded(propane, 'Shop_Propane_1', -7.05, 0.08, 6.2, 10, 1.15);
   placeGrounded(jRed, 'Shop_FuelCan', -7.05, 0.08, 5.55, -25, 1.0);
   placeGrounded(jRed, 'Fuel_Jerrycan_Red', 7.72, 0.14, -6.75, -18, 1.0);

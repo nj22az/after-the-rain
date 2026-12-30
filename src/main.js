@@ -157,6 +157,7 @@ const OCCLUDED_TOWN_NAMES = [
   'Vending_MinatoDrinks_Red',
   'Vending_Shiokaze_Blue',
   'Vending_RecycleBin',
+  'Vending_Canopy_Shelter',
 ];
 
 function applyIndoorOcclusionCulling(inside) {

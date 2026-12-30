@@ -436,7 +436,7 @@ export class AtmosphereSystem {
         setLight(0, { x: rw.x, y: 2.45, z: rw.z - 1.6 }, 0xf0f7ff, 9.0, 12.0);
         setLight(1, { x: rw.x, y: 2.45, z: rw.z + 1.4 }, 0xf0f7ff, 8.5, 12.0);
         const vf = ctx.vendingFlash?.intensity ?? 2.2;
-        setLight(2, { x: 12.0, y: 1.55, z: -4.45 }, 0xeef6ff, dusk ? vf * 1.4 : vf * 0.7, 9.5);
+        setLight(2, { x: 11.20, y: 2.28, z: -6.70 }, 0xeef6ff, dusk ? vf * 1.8 : vf * 0.75, 10.0);
         setLight(3, { x: rw.x, y: 2.9, z: rw.z + 5.6 }, 0xffd08e, dusk ? 8.5 : 0.6, 16.0);
         return;
       }
