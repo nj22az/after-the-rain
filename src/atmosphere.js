@@ -1,4 +1,5 @@
 import * as THREE from '../vendor/three.module.js';
+import { CSM } from '../vendor/three-csm.js';
 import { u2t } from './coords.js';
 
 const SKY_VERT = /* glsl */ `
@@ -152,9 +153,10 @@ function generateProceduralEnvMaps(renderer) {
 }
 
 export class AtmosphereSystem {
-  constructor(scene, renderer, oceanUniforms, roadUniforms, windUniforms, lampGlows, lampAnchors, isTouchDevice = false) {
+  constructor(scene, renderer, camera, oceanUniforms, roadUniforms, windUniforms, lampGlows, lampAnchors, isTouchDevice = false) {
     this.scene = scene;
     this.renderer = renderer;
+    this.camera = camera;
     this.oceanUniforms = oceanUniforms;
     this.roadUniforms = roadUniforms;
     this.windUniforms = windUniforms;
@@ -183,24 +185,33 @@ export class AtmosphereSystem {
     this.skyDome.renderOrder = -10;
     scene.add(this.skyDome);
 
-    // ── Directional Sun (lean shadow map: 1024 mobile / 2048 desktop) ──
-    this.sun = new THREE.DirectionalLight(0xfff4e0, 2.05);
-    this.sun.position.copy(u2t(-28, 38, -32));
-    this.sun.castShadow = true;
-    const sm = isTouchDevice ? 1024 : 2048;
-    this.sun.shadow.mapSize.set(sm, sm);
-    this.sun.shadow.camera.near = 5;
-    this.sun.shadow.camera.far = 160;
-    const sc = 56;
-    this.sun.shadow.camera.left = -sc;
-    this.sun.shadow.camera.right = sc;
-    this.sun.shadow.camera.top = sc;
-    this.sun.shadow.camera.bottom = -sc;
-    this.sun.shadow.bias = -0.0006;
-    this.sun.shadow.normalBias = 0.03;
-    scene.add(this.sun);
+    // ── Cascaded Shadow Maps (three-csm): razor-sharp foreground + crisp distant ridges! ──
+    const initSunPos = u2t(-64, 23, -38);
+    this.csm = new CSM({
+      maxFar: isTouchDevice ? 95 : 115,
+      cascades: 2,
+      mode: 'practical',
+      parent: scene,
+      shadowMapSize: isTouchDevice ? 1024 : 2048,
+      lightDirection: initSunPos.clone().negate().normalize(),
+      lightIntensity: 2.75,
+      lightColor: new THREE.Color(0xffe6be),
+      camera,
+      shadowBias: isTouchDevice ? -0.0004 : -0.00025,
+      shadowNormalBias: 0.03,
+      lightMargin: isTouchDevice ? 30 : 40,
+      fade: false,
+    });
+    for (const l of this.csm.lights) {
+      l.shadow.normalBias = 0.03;
+    }
+    this.csm.update();
+    // Point godrays to the widest cascade shadow map (zero extra shadow render cost!)
+    this.godraysLight = this.csm.lights[this.csm.lights.length - 1];
+    this.sun = this.csm.lights[0];
+    this.sunPos = initSunPos.clone();
 
-    this.hemi = new THREE.HemisphereLight(0xc2d4e6, 0x3f4338, 0.92);
+    this.hemi = new THREE.HemisphereLight(0x9ec4e8, 0x333b35, 0.90);
     scene.add(this.hemi);
 
     // ── FIXED 4-Light Pool added on Frame 1 (ZERO dynamic scene.add(PointLight) -> ZERO shader recompiles!) ──
@@ -315,9 +326,12 @@ export class AtmosphereSystem {
     this.scene.background = new THREE.Color(dusk ? 0x1e2538 : 0xa3b4c2);
 
     if (dusk) {
-      this.sun.color.setHex(0xff9f58);
-      this.sun.intensity = 1.85;
-      this.sun.position.copy(u2t(-64, 15, -36));
+      this.sunPos.copy(u2t(-64, 15, -36));
+      this.csm.lightDirection.copy(this.sunPos).negate().normalize();
+      for (const l of this.csm.lights) {
+        l.color.setHex(0xff9f58);
+        l.intensity = 1.85;
+      }
       this.hemi.color.setHex(0x6379b2);
       this.hemi.groundColor.setHex(0x2a2422);
       this.hemi.intensity = 0.88;
@@ -340,9 +354,12 @@ export class AtmosphereSystem {
       this.oceanUniforms.uFogColor.value.setHex(0x333754);
     } else {
       // Dramatic "After the Rain Sun-Break": low ~19° raking golden sunlight breaking through storm clouds!
-      this.sun.color.setHex(0xffe6be);
-      this.sun.intensity = 2.75;
-      this.sun.position.copy(u2t(-64, 23, -38));
+      this.sunPos.copy(u2t(-64, 23, -38));
+      this.csm.lightDirection.copy(this.sunPos).negate().normalize();
+      for (const l of this.csm.lights) {
+        l.color.setHex(0xffe6be);
+        l.intensity = 2.75;
+      }
       this.hemi.color.setHex(0x9ec4e8);
       this.hemi.groundColor.setHex(0x333b35);
       this.hemi.intensity = 0.90;
@@ -365,9 +382,10 @@ export class AtmosphereSystem {
       this.oceanUniforms.uFogColor.value.setHex(0x9cb4c8);
     }
 
-    const sDir = this.sun.position.clone().normalize();
+    const sDir = this.sunPos.clone().normalize();
     this.oceanUniforms.uSunDir.value.copy(sDir);
     this.skyUniforms.uSunDir.value.copy(sDir);
+    this.csm.update();
     if (this.roadUniforms) this.roadUniforms.uDusk.value = dusk ? 1.0 : 0.0;
 
     for (const g of this.lampGlows) {
@@ -390,8 +408,8 @@ export class AtmosphereSystem {
   }
 
   updateFogDensity() {
-    const base = this.isDusk ? 0.0052 : 0.0039;
-    const dens = base + (this.isRaining ? 0.0046 : 0.0);
+    const base = this.isDusk ? 0.0036 : 0.0025;
+    const dens = base + (this.isRaining ? 0.0034 : 0.0);
     this.fog.density = dens;
     this.oceanUniforms.uFogDensity.value = dens;
   }
@@ -467,6 +485,27 @@ export class AtmosphereSystem {
     }
   }
 
+  patchSceneMaterialsForCSM(root) {
+    if (!root || !this.csm) return;
+    root.traverse((obj) => {
+      if (!obj.isMesh || !obj.material) return;
+      const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+      for (const m of mats) {
+        if (!m || m.userData?.__csmPatched) continue;
+        if (m.isMeshStandardMaterial || m.isMeshPhysicalMaterial || m.isMeshPhongMaterial || m.isMeshLambertMaterial) {
+          m.userData = m.userData || {};
+          m.userData.__csmPatched = true;
+          this.csm.setupMaterial(m);
+          m.needsUpdate = true;
+        }
+      }
+    });
+  }
+
+  onResize() {
+    this.csm?.updateFrustums();
+  }
+
   update(dt, cameraPos, boatObj, buoyObj, lightCtx = null) {
     this.time += dt;
     this.oceanUniforms.uTime.value = this.time;
@@ -474,8 +513,9 @@ export class AtmosphereSystem {
     if (this.roadUniforms) this.roadUniforms.uTime.value = this.time;
     if (this.windUniforms) this.windUniforms.uTime.value = this.time;
 
-    // Keep procedural sky dome centered on camera XZ
+    // Keep procedural sky dome centered on camera XZ & update CSM cascades
     this.skyDome.position.set(cameraPos.x, 0, cameraPos.z);
+    this.csm?.update();
 
     // Update fixed 4-light pool with zero allocations/recompiles
     this.updateLightPool(cameraPos, lightCtx);

@@ -623,11 +623,11 @@ export async function loadHarbourProps(scene, gltfLoader, mats, colliders, inter
     const rwSignMat = new THREE.MeshStandardMaterial({
       map: mats.realism.rwashSignboard || null,
       color: 0xffffff,
-      roughness: 0.36,
-      metalness: 0.08,
+      roughness: 0.42,
+      metalness: 0.06,
       emissive: 0xffffff,
       emissiveMap: mats.realism.rwashSignboard || null,
-      emissiveIntensity: 0.32,
+      emissiveIntensity: 0.14,
     });
     const rwSignFace = new THREE.Mesh(new THREE.PlaneGeometry(signW, signH), rwSignMat);
     rwSignFace.position.set(rCx, signY, z1 + 0.165);
@@ -781,6 +781,66 @@ export class MinatoShotenShop {
     if (extG) {
       const model = extG.scene;
       enhanceGltfMaterials(model, 'shop_exterior.glb', false, true);
+
+      // R09: Hide baked low-poly planter plants (replaced with ez-tree + organic shrubs)
+      // & upgrade flat exterior siding / concrete sidewalk / mulch PBR materiality!
+      const HIDDEN_PLANT_NODES = new Set([
+        'Aisle2_00427', 'Aisle2_00428', 'Aisle2_00429',
+        'Back2_00819', 'Back2_00820', 'Back2_00821', 'Back2_00822',
+      ]);
+      const cloneTex = (tex, rx, ry) => {
+        if (!tex) return null;
+        const c = tex.clone();
+        c.repeat.set(rx, ry);
+        c.wrapS = c.wrapT = THREE.RepeatWrapping;
+        c.needsUpdate = true;
+        return c;
+      };
+      const woodNorExt = cloneTex(this.mats.woodCrate?.normalMap, 4, 4);
+      const woodRoughExt = cloneTex(this.mats.woodCrate?.roughnessMap, 4, 4);
+      const concNorExt = cloneTex(this.mats.wharfConcrete?.normalMap, 6, 6);
+      const concRoughExt = cloneTex(this.mats.wharfConcrete?.roughnessMap, 6, 6);
+      const mulchNorExt = cloneTex(this.mats.concreteDark?.normalMap, 5, 5);
+
+      model.traverse((obj) => {
+        if (!obj.isMesh) return;
+        const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+        const matNames = mats.map((m) => m?.name || '').join(' ');
+        if (HIDDEN_PLANT_NODES.has(obj.name) || /plant_(fukugi|gekkitsu|bussouge|sandanka)/i.test(matNames)) {
+          obj.visible = false;
+          obj.castShadow = false;
+          obj.receiveShadow = false;
+          return;
+        }
+        // Enable crisp CSM shadow casting on structural exterior shells & AC unit
+        if (/M0627|M0628|M0626|M0113|M0116|M0121|M0122|M0034|M0344|M0625/i.test(matNames)) {
+          obj.castShadow = true;
+          obj.receiveShadow = true;
+        }
+        for (const m of mats) {
+          if (!m) continue;
+          const mn = m.name || '';
+          if (/M0627|M0628/i.test(mn)) {
+            if (woodNorExt && !m.normalMap) { m.normalMap = woodNorExt; m.normalScale?.set(0.75, 0.75); }
+            if (woodRoughExt && !m.roughnessMap) m.roughnessMap = woodRoughExt;
+            m.roughness = 0.84;
+            m.metalness = 0.02;
+            m.needsUpdate = true;
+          } else if (/M0643|M0343/i.test(mn)) {
+            if (concNorExt && !m.normalMap) { m.normalMap = concNorExt; m.normalScale?.set(0.65, 0.65); }
+            if (concRoughExt && !m.roughnessMap) m.roughnessMap = concRoughExt;
+            m.color?.multiplyScalar(0.76);
+            m.roughness = 0.88;
+            m.needsUpdate = true;
+          } else if (/M0346/i.test(mn)) {
+            if (mulchNorExt && !m.normalMap) { m.normalMap = mulchNorExt; m.normalScale?.set(0.85, 0.85); }
+            m.color?.multiplyScalar(0.52);
+            m.roughness = 0.96;
+            m.needsUpdate = true;
+          }
+        }
+      });
+
       this.exteriorGroup.add(model);
       this.root.updateMatrixWorld(true);
 
@@ -867,7 +927,7 @@ export class MinatoShotenShop {
       this.ensureInteriorLoaded(thuanLoaderFn);
     }
     if (this.interiorLoaded) {
-      this.interiorGroup.visible = dist < 34;
+      this.interiorGroup.visible = dist < 18;
     }
   }
 

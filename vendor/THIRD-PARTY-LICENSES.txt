@@ -1,0 +1,13 @@
+Third-Party Open-Source Vendor Bundles (R09)
+=============================================
+1. postprocessing (6.39.6) — Zlib License
+   https://github.com/pmndrs/postprocessing
+2. n8ao (2.1.2) — CC0-1.0 Public Domain
+   https://github.com/N8python/n8ao
+3. three-csm (4.2.1) — MIT License
+   https://github.com/StrandedKitty/three-csm
+4. three-good-godrays (0.12.2) — MIT License
+   https://github.com/Ameobea/three-good-godrays
+5. @dgreenheck/ez-tree (1.1.0) — MIT License
+   https://github.com/dgreenheck/ez-tree
+   (Embedded default base64 textures stripped; uses project-local coastal bark/foliage WebP maps.)
