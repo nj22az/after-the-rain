@@ -113,80 +113,6 @@ function makeStreetLamp(mats) {
   return { group: g, bulbPosLocal: new THREE.Vector3(0, 5.88, 1.36) };
 }
 
-// ── Procedural AC Condenser Unit with Fan Grille ──
-function makeACUnit(mats) {
-  const g = new THREE.Group();
-  const body = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.62, 0.34), mats.concreteWall);
-  body.castShadow = true;
-  g.add(body);
-  const fan = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.04, 16), mats.rubberBlack);
-  fan.rotation.x = Math.PI / 2;
-  fan.position.set(-0.14, 0.02, 0.16);
-  g.add(fan);
-  const grille = new THREE.Mesh(new THREE.RingGeometry(0.16, 0.23, 16), mats.galvSteel);
-  grille.position.set(-0.14, 0.02, 0.185);
-  g.add(grille);
-  const bracket = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.04, 0.38), mats.oldSteel);
-  bracket.position.set(0, -0.33, 0);
-  g.add(bracket);
-  return g;
-}
-
-// ── Procedural Harbour Dumpster ──
-function makeDumpster(mats) {
-  const g = new THREE.Group();
-  const body = new THREE.Mesh(new THREE.BoxGeometry(1.85, 1.15, 1.15), mats.dumpsterGreen);
-  body.position.y = 0.68;
-  body.castShadow = true;
-  body.receiveShadow = true;
-  g.add(body);
-  const lid = new THREE.Mesh(new THREE.BoxGeometry(1.92, 0.10, 1.22), mats.rubberBlack);
-  lid.position.set(0, 1.29, 0);
-  lid.rotation.x = 0.04;
-  lid.castShadow = true;
-  g.add(lid);
-  const rim = new THREE.Mesh(new THREE.BoxGeometry(1.92, 0.08, 1.22), mats.oldSteel);
-  rim.position.y = 1.20;
-  g.add(rim);
-  for (const sx of [-0.72, 0.72]) {
-    for (const sz of [-0.42, 0.42]) {
-      const w = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.07, 10), mats.rubberBlack);
-      w.rotation.z = Math.PI / 2;
-      w.position.set(sx, 0.09, sz);
-      g.add(w);
-    }
-  }
-  return g;
-}
-
-// ── Procedural Wooden Pallet + Stacked Crate ──
-function makePalletCrate(mats, withCrate = true) {
-  const g = new THREE.Group();
-  for (let i = -2; i <= 2; i++) {
-    const slat = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.03, 0.15), mats.woodCrate);
-    slat.position.set(0, 0.125, i * 0.21);
-    slat.castShadow = true;
-    slat.receiveShadow = true;
-    g.add(slat);
-  }
-  for (const sx of [-0.48, 0, 0.48]) {
-    const sk = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.11, 1.0), mats.woodCrate);
-    sk.position.set(sx, 0.055, 0);
-    g.add(sk);
-  }
-  if (withCrate) {
-    const cr = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.78, 0.82), mats.woodCrate);
-    cr.position.set(0, 0.14 + 0.39, 0);
-    cr.castShadow = true;
-    cr.receiveShadow = true;
-    g.add(cr);
-    const frame = new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.08, 0.86), mats.woodCrate);
-    frame.position.set(0, 0.14 + 0.78, 0);
-    g.add(frame);
-  }
-  return g;
-}
-
 // ── Procedural Concrete Road Barrier (replaces SM_Barrier.fbx) ──
 function makeConcreteBarrier(mats) {
   const shape = new THREE.Shape();
@@ -206,191 +132,12 @@ function makeConcreteBarrier(mats) {
   return m;
 }
 
-// ── Procedural Steel Harbour Building: West Brick Warehouse (X=-20.0, Z=15.8, 17.52×7.04×20.50m) ──
-function buildWestBrickWarehouse(parent, mats, colliders, buildingLights) {
-  const cx = -20.0;
-  const cz = 15.8;
-  const w = 17.52;
-  const h = 6.6;
-  const d = 20.5;
-  const y0 = 0.08;
-  const fz = cz - d * 0.5; // Front South face uZ = 5.55
-
-  const g = new THREE.Group();
-  g.name = 'West_Brick_Warehouse';
-
-  // Concrete plinth foundation + main brick mass
-  g.add(makeBoxU(w + 0.24, 0.55, d + 0.24, cx, y0 + 0.275, cz, mats.concreteDark));
-  g.add(makeBoxU(w, h, d, cx, y0 + h * 0.5, cz, mats.brickWall));
-
-  // Corner concrete pilasters + mid pilasters along front & west facades
-  for (const px of [cx - w * 0.5, cx + w * 0.5]) {
-    for (const pz of [cz - d * 0.5, cz, cz + d * 0.5]) {
-      g.add(makeBoxU(0.55, h + 0.25, 0.55, px, y0 + h * 0.5, pz, mats.concreteWall));
-    }
-  }
-  // Roof parapet & corrugated metal roof cap
-  g.add(makeBoxU(w + 0.35, 0.42, d + 0.35, cx, y0 + h + 0.21, cz, mats.concreteDark));
-  const roof = new THREE.Mesh(new THREE.BoxGeometry(w + 0.1, 0.28, d + 0.1), mats.roofMetal);
-  roof.position.copy(u2t(cx, y0 + h + 0.50, cz));
-  roof.rotation.z = 0.015;
-  roof.castShadow = true;
-  roof.receiveShadow = true;
-  g.add(roof);
-  // Rooftop mechanical vents
-  for (const vx of [cx - 4.2, cx + 3.8]) {
-    g.add(makeBoxU(1.6, 0.9, 1.4, vx, y0 + h + 1.0, cz + 2.0, mats.galvSteel));
-    g.add(makeBoxU(1.8, 0.18, 1.6, vx, y0 + h + 1.48, cz + 2.0, mats.oldSteel));
-  }
-
-  // 3 recessed corrugated rolling shutters facing South (toward Main Street = -uZ = +threeZ)
-  for (const sx of [cx - 4.8, cx, cx + 4.8]) {
-    g.add(makeBoxU(3.8, 3.6, 0.26, sx, y0 + 1.85, fz - 0.08, mats.oldSteel));
-    g.add(makeBoxU(3.45, 3.35, 0.14, sx, y0 + 1.72, fz - 0.15, mats.shutterSteel));
-    // Hood box overhead
-    g.add(makeBoxU(3.9, 0.45, 0.50, sx, y0 + 3.78, fz - 0.24, mats.oldSteel));
-    // Yellow safety bollards flanking shutter
-    const bollMat = new THREE.MeshStandardMaterial({ color: 0xc99c28, roughness: 0.48, metalness: 0.3 });
-    for (const bx of [sx - 2.0, sx + 2.0]) {
-      const b = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.85, 8), bollMat);
-      b.position.copy(u2t(bx, y0 + 0.425, fz - 0.35));
-      b.castShadow = true;
-      g.add(b);
-    }
-  }
-
-  // Clerestory industrial windows above shutters
-  for (const wx of [cx - 5.2, cx - 1.7, cx + 1.7, cx + 5.2]) {
-    g.add(makeBoxU(2.7, 1.05, 0.16, wx, y0 + 5.25, fz - 0.08, mats.oldSteel));
-    g.add(makeBoxU(2.5, 0.88, 0.08, wx, y0 + 5.25, fz - 0.15, mats.industrialWindow, '', false, false));
-  }
-
-  // Downspout pipes on facade corners
-  for (const dx of [cx - w * 0.5 + 0.35, cx + w * 0.5 - 0.35]) {
-    const dp = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, h, 8), mats.oldSteel);
-    dp.position.copy(u2t(dx, y0 + h * 0.5, fz - 0.18));
-    g.add(dp);
-  }
-
-  // Side awning & glowing dusk sconce over center bay
-  g.add(makeBoxU(3.4, 0.12, 1.15, cx, y0 + 4.15, fz - 0.58, mats.oldSteel));
-  const sconceLight = new THREE.PointLight(0xffc275, 0, 12, 1.8);
-  sconceLight.position.copy(u2t(cx, y0 + 3.4, fz - 1.2));
-  g.add(sconceLight);
-  buildingLights.push({ light: sconceLight, baseIntensity: 18 });
-
-  // Ground props strictly outside front facade
-  const dump = makeDumpster(mats);
-  dump.position.copy(u2t(cx - 4.6, y0, fz - 1.35));
-  dump.rotation.y = uYaw(-12);
-  g.add(dump);
-
-  const pc = makePalletCrate(mats, true);
-  pc.position.copy(u2t(cx + 2.4, y0, fz - 1.05));
-  pc.rotation.y = uYaw(8);
-  g.add(pc);
-
-  const ac = makeACUnit(mats);
-  ac.position.copy(u2t(cx + 5.2, y0 + 2.7, fz - 0.22));
-  g.add(ac);
-
-  addWallColliderU(colliders, 'West_Brick_Warehouse', cx - w * 0.5, cx + w * 0.5, y0, y0 + h, cz - d * 0.5, cz + d * 0.5);
-  parent.add(g);
-}
-
-// ── Procedural Board-Formed Concrete: East Fisheries Co-op (X=25.5, Z=14.0, 19.76×8.39×11.05m) ──
-function buildEastFisheriesCoop(parent, mats, colliders, buildingLights) {
-  const cx = 25.5;
-  const cz = 14.0;
-  const w = 19.76;
-  const h = 7.4;
-  const d = 11.05;
-  const y0 = 0.08;
-  const fz = cz - d * 0.5; // Front South face uZ = 8.475
-
-  const g = new THREE.Group();
-  g.name = 'East_Fisheries_Coop';
-
-  g.add(makeBoxU(w + 0.28, 0.55, d + 0.28, cx, y0 + 0.275, cz, mats.concreteDark));
-  g.add(makeBoxU(w, h, d, cx, y0 + h * 0.5, cz, mats.concreteWall));
-  g.add(makeBoxU(w + 0.36, 0.45, d + 0.36, cx, y0 + h + 0.22, cz, mats.concreteDark));
-  g.add(makeBoxU(w + 0.1, 0.24, d + 0.1, cx, y0 + h + 0.50, cz, mats.roofMetal));
-
-  // Corner concrete pilasters + horizontal architectural reveal band (clear of signboard!)
-  for (const px of [cx - w * 0.5, cx - 5.4, cx + 4.0, cx + w * 0.5]) {
-    g.add(makeBoxU(0.46, h + 0.15, 0.36, px, y0 + h * 0.5, fz - 0.08, mats.concreteDark));
-  }
-  g.add(makeBoxU(w + 0.24, 0.22, 0.22, cx, y0 + 3.85, fz - 0.06, mats.concreteDark));
-
-  // Framed double steel harbour loading door + side service door
-  g.add(makeBoxU(3.4, 3.12, 0.24, cx - 1.5, y0 + 1.56, fz - 0.06, mats.oldSteel));
-  g.add(makeBoxU(3.12, 2.94, 0.16, cx - 1.5, y0 + 1.48, fz - 0.13, mats.marineDoor));
-  g.add(makeBoxU(0.06, 2.94, 0.20, cx - 1.5, y0 + 1.48, fz - 0.16, mats.oldSteel));
-  g.add(makeBoxU(0.55, 0.55, 0.10, cx - 2.25, y0 + 1.95, fz - 0.19, mats.industrialWindow, '', false, false));
-  g.add(makeBoxU(0.55, 0.55, 0.10, cx - 0.75, y0 + 1.95, fz - 0.19, mats.industrialWindow, '', false, false));
-  g.add(makeBoxU(3.55, 0.26, 0.36, cx - 1.5, y0 + 3.12, fz - 0.14, mats.oldSteel));
-  // Side personnel door with frame & handle
-  g.add(makeBoxU(1.28, 2.28, 0.22, cx - 6.8, y0 + 1.14, fz - 0.06, mats.oldSteel));
-  g.add(makeBoxU(1.10, 2.16, 0.14, cx - 6.8, y0 + 1.09, fz - 0.13, mats.marineDoor));
-  g.add(makeBoxU(0.42, 0.50, 0.10, cx - 6.8, y0 + 1.65, fz - 0.18, mats.industrialWindow, '', false, false));
-  // Loading bay shutter east side
-  g.add(makeBoxU(3.6, 3.1, 0.18, cx + 6.8, y0 + 1.55, fz - 0.08, mats.shutterSteel));
-  g.add(makeBoxU(3.85, 0.40, 0.42, cx + 6.8, y0 + 3.22, fz - 0.18, mats.oldSteel));
-
-  // Industrial windows
-  for (const wx of [cx - 6.8, cx - 1.5, cx + 2.1, cx + 6.8]) {
-    g.add(makeBoxU(2.6, 1.1, 0.16, wx, y0 + 5.75, fz - 0.08, mats.oldSteel));
-    g.add(makeBoxU(2.4, 0.92, 0.08, wx, y0 + 5.75, fz - 0.15, mats.industrialWindow, '', false, false));
-  }
-
-  // Proud steel-framed Japanese Fisheries Co-op signboard (港町漁協・渡船) — clears pilasters completely!
-  const signX = cx - 1.2;
-  const signY = 4.95;
-  g.add(makeBoxU(5.95, 1.92, 0.12, signX, signY, fz - 0.34, mats.oldSteel));
-  const signFace = new THREE.Mesh(new THREE.PlaneGeometry(5.75, 1.75), mats.signCoop);
-  signFace.position.copy(u2t(signX, signY, fz - 0.415));
-  g.add(signFace);
-
-  // Twin wall-mounted AC condensers on solid concrete wall panel (clear of shutter!)
-  const ac1 = makeACUnit(mats);
-  ac1.position.copy(u2t(cx + 2.5, y0 + 2.1, fz - 0.22));
-  g.add(ac1);
-  const ac2 = makeACUnit(mats);
-  ac2.position.copy(u2t(cx + 2.5, y0 + 3.15, fz - 0.22));
-  g.add(ac2);
-
-  // Rooftop mechanical units
-  g.add(makeBoxU(2.2, 1.0, 1.6, cx - 4.0, y0 + h + 1.05, cz, mats.galvSteel));
-  g.add(makeBoxU(1.4, 0.8, 1.4, cx + 5.0, y0 + h + 0.95, cz + 1.0, mats.oldSteel));
-
-  // Entry sconce light
-  const sconceLight = new THREE.PointLight(0xffc67a, 0, 12, 1.8);
-  sconceLight.position.copy(u2t(signX, 3.3, fz - 1.1));
-  g.add(sconceLight);
-  buildingLights.push({ light: sconceLight, baseIntensity: 18 });
-
-  // Ground props outside Co-op
-  const dump = makeDumpster(mats);
-  dump.position.copy(u2t(cx + 6.4, y0, fz - 1.25));
-  dump.rotation.y = uYaw(12);
-  g.add(dump);
-  const pc = makePalletCrate(mats, true);
-  pc.position.copy(u2t(cx - 1.1, y0, fz - 1.15));
-  pc.rotation.y = uYaw(-5);
-  g.add(pc);
-
-  addWallColliderU(colliders, 'East_Fisheries_Coop', cx - w * 0.5, cx + w * 0.5, y0, y0 + h, cz - d * 0.5, cz + d * 0.5);
-  parent.add(g);
-}
-
 // ── Build Seawall, Arrival Boat Quay, Ferry Shelter, Bulk Fuel Station, Lamps & Guardrails ──
 export function buildHarbourInfrastructure(scene, mats, colliders, lampLights, buildingLights) {
   const root = new THREE.Group();
   root.name = 'Harbour_Infrastructure';
 
-  // 1. Rebuilt West Brick Warehouse & East Fisheries Co-op
-  buildWestBrickWarehouse(root, mats, colliders, buildingLights);
-  buildEastFisheriesCoop(root, mats, colliders, buildingLights);
+  // (West Brick Warehouse & East Fisheries Co-op removed per Nils's request — keeping Shop, R-WASH, School & Empty Lot!)
 
   // 2. Continuous Beveled Seawall along Main Harbour (uZ=-8.5, uX=-56..+60) + rubber fenders
   const swLen = 116;
@@ -648,7 +395,7 @@ export function buildHarbourInfrastructure(scene, mats, colliders, lampLights, b
   return { root, quay, akichi: ak, addRopeBetween, addCatenaryWire };
 }
 
-// ── Stream & Place Small Harbour Props (fast parallel wave: boat, R-WASH, fuel, vending, dokan, chisum) ──
+// ── Stream & Place Small Harbour Props (Tier 0 fast waterfront wave: boat, R-WASH, fuel, vending, dokan) ──
 export async function loadHarbourProps(scene, gltfLoader, mats, colliders, interactables, lampLights, vendingGlowLight) {
   const loadG = (url) =>
     new Promise((resolve) => {
@@ -663,7 +410,7 @@ export async function loadHarbourProps(scene, gltfLoader, mats, colliders, inter
       );
     });
 
-  const [boatG, rwashG, pumpG, vendRedG, vendBlueG, vendBinG, dokanG, chisumG] = await Promise.all([
+  const [boatG, rwashG, pumpG, vendRedG, vendBlueG, vendBinG, dokanG] = await Promise.all([
     loadG('./assets/models/arrival_boat.glb'),
     loadG('./assets/models/rwash.glb'),
     loadG('./assets/models/marine_fuel_pump.glb'),
@@ -671,7 +418,6 @@ export async function loadHarbourProps(scene, gltfLoader, mats, colliders, inter
     loadG('./assets/models/vending_machine_blue.glb'),
     loadG('./assets/models/vending_recycle_bin.glb'),
     loadG('./assets/models/doraemon_dokan_pipes.glb'),
-    loadG('./assets/models/chisum.glb'),
   ]);
 
   let boatObj = null;
@@ -779,16 +525,27 @@ export async function loadHarbourProps(scene, gltfLoader, mats, colliders, inter
     colliders.push({ name: 'Dokan_Pipes', box: new THREE.Box3().setFromObject(dk) });
   }
 
-  if (chisumG) {
-    const ch = chisumG.scene;
-    ch.name = 'Chisum_Vessel_OuterCove';
-    enhanceGltfMaterials(ch, 'chisum');
-    ch.position.copy(u2t(54, SEA_LEVEL_Y + 0.15, -90));
-    ch.rotation.y = uYaw(52);
-    scene.add(ch);
-  }
-
   return { boatObj, rwashBounds };
+}
+
+// ── Tier 1 Background Vessel: Chisum in Outer Cove (90 m offshore) ──
+export function loadChisum(scene, gltfLoader) {
+  return new Promise((resolve) => {
+    gltfLoader.load(
+      './assets/models/chisum.glb',
+      (chisumG) => {
+        const ch = chisumG.scene;
+        ch.name = 'Chisum_Vessel_OuterCove';
+        enhanceGltfMaterials(ch, 'chisum');
+        ch.position.copy(u2t(54, SEA_LEVEL_Y + 0.15, -90));
+        ch.rotation.y = uYaw(52);
+        scene.add(ch);
+        resolve(ch);
+      },
+      undefined,
+      () => resolve(null)
+    );
+  });
 }
 
 // ── South-Facing Minato Shōten (Instant Exterior Shell + Lazy Stocked Interior & Thuan) ──

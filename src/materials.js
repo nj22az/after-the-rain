@@ -353,7 +353,7 @@ export async function createMaterialLibrary(renderer) {
     planksDiff, planksNor, planksRough,
     plasterDiff, plasterNor, plasterRough,
     mossDiff, grassDiff, grassNor, cliffDiff, cliffNor,
-    coopSign, ferrySign, fuelSign, akichiSign,
+    ferrySign, fuelSign, akichiSign,
     decalPuddle, decalCrack, decalGrime,
   ] = await Promise.all([
     loadTex('./assets/textures/pbr/asphalt_diff.webp', true, 1, 1),
@@ -370,7 +370,6 @@ export async function createMaterialLibrary(renderer) {
     loadTex('./assets/textures/env/terrain_grass_nor.webp', false, 26, 26),
     loadTex('./assets/textures/env/terrain_cliff_diff.webp', true, 20, 20),
     loadTex('./assets/textures/env/terrain_cliff_nor.webp', false, 20, 20),
-    loadClampTex('./assets/textures/signs/harbour_coop_sign.webp', true),
     loadClampTex('./assets/textures/signs/ferry_quay_sign.png', true),
     loadClampTex('./assets/textures/signs/fuel_berth_sign.png', true),
     loadClampTex('./assets/textures/signs/akichi_lot_sign.png', true),
@@ -379,13 +378,10 @@ export async function createMaterialLibrary(renderer) {
     loadClampTex('./assets/textures/decals/decal_grime_strip.webp', true),
   ]);
 
-  const brick = makeBrickPBR(maxAniso);
   const concrete = makeConcretePBR([118, 117, 111], 7711, maxAniso);
   const concreteDark = makeConcretePBR([84, 86, 82], 3199, maxAniso);
   const seawallTex = makeSeawallPBR(maxAniso);
-  const shutter = makeCorrugatedSteelPBR([132, 138, 142], false, maxAniso);
   const roofMetal = makeCorrugatedSteelPBR([82, 92, 100], true, maxAniso);
-  const winTex = makeIndustrialWindowTex();
 
   const cloneRep = (tex, rx, ry) => {
     if (!tex) return null;
@@ -461,14 +457,6 @@ export async function createMaterialLibrary(renderer) {
       roughness: 0.72,
       metalness: 0.0,
     }),
-    brickWall: new THREE.MeshStandardMaterial({
-      map: cloneRep(brick.map, 4, 2),
-      normalMap: cloneRep(brick.normalMap, 4, 2),
-      roughnessMap: cloneRep(brick.roughnessMap, 4, 2),
-      color: 0xe6dcd4,
-      roughness: 0.90,
-      metalness: 0.0,
-    }),
     plasterWall: new THREE.MeshStandardMaterial({
       map: plasterDiff,
       normalMap: plasterNor,
@@ -476,14 +464,6 @@ export async function createMaterialLibrary(renderer) {
       color: 0xcfc9be,
       roughness: 0.92,
       metalness: 0.0,
-    }),
-    shutterSteel: new THREE.MeshStandardMaterial({
-      map: cloneRep(shutter.map, 1, 1.5),
-      normalMap: cloneRep(shutter.normalMap, 1, 1.5),
-      roughnessMap: cloneRep(shutter.roughnessMap, 1, 1.5),
-      color: 0xd0d6da,
-      roughness: 0.56,
-      metalness: 0.62,
     }),
     roofMetal: new THREE.MeshStandardMaterial({
       map: cloneRep(roofMetal.map, 5, 3),
@@ -517,18 +497,6 @@ export async function createMaterialLibrary(renderer) {
       color: 0xd4dad6,
       roughness: 0.48,
       metalness: 0.35,
-    }),
-    dumpsterGreen: new THREE.MeshStandardMaterial({
-      color: 0x2d4e3b,
-      roughness: 0.68,
-      metalness: 0.35,
-    }),
-    industrialWindow: new THREE.MeshStandardMaterial({
-      map: winTex,
-      roughness: 0.22,
-      metalness: 0.45,
-      emissive: 0x1f2b33,
-      emissiveIntensity: 0.15,
     }),
     woodCrate: new THREE.MeshStandardMaterial({
       map: planksDiff,
@@ -568,7 +536,6 @@ export async function createMaterialLibrary(renderer) {
       emissiveIntensity: 0.35,
       roughness: 0.25,
     }),
-    signCoop: new THREE.MeshStandardMaterial({ map: coopSign, roughness: 0.58, metalness: 0.05 }),
     signFerry: new THREE.MeshStandardMaterial({ map: ferrySign, roughness: 0.58, metalness: 0.05 }),
     signFuel: new THREE.MeshStandardMaterial({ map: fuelSign, roughness: 0.58, metalness: 0.05 }),
     signAkichi: new THREE.MeshStandardMaterial({ map: akichiSign, roughness: 0.66, metalness: 0.0 }),
@@ -632,7 +599,7 @@ function loadHdrEnv(renderer, url) {
 export function loadOvercastEnvMap(renderer) {
   if (_envCache.overcast) return Promise.resolve(_envCache.overcast);
   if (!_envCache.overcastP) {
-    _envCache.overcastP = loadHdrEnv(renderer, './assets/textures/env/sky_overcast_1k.hdr').then((em) => {
+    _envCache.overcastP = loadHdrEnv(renderer, './assets/textures/env/sky_overcast_512.hdr').then((em) => {
       _envCache.overcast = em;
       return em;
     });
@@ -643,7 +610,7 @@ export function loadOvercastEnvMap(renderer) {
 export function loadDuskEnvMap(renderer) {
   if (_envCache.dusk) return Promise.resolve(_envCache.dusk);
   if (!_envCache.duskP) {
-    _envCache.duskP = loadHdrEnv(renderer, './assets/textures/env/sky_dusk_1k.hdr').then((em) => {
+    _envCache.duskP = loadHdrEnv(renderer, './assets/textures/env/sky_dusk_512.hdr').then((em) => {
       _envCache.dusk = em;
       return em;
     });

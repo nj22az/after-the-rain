@@ -115,7 +115,7 @@ export async function loadNatureAndProps(scene, gltfLoader, mats, colliders, int
     loadEnv('pier_section_01'), loadEnv('pier_section_02'), loadEnv('pier_section_03'),
     loadModel('dock_hardware'), loadEnv('lifebuoy'), loadEnv('ocean_buoy'),
     loadEnv('pole_plain'), loadEnv('pole_transformer'),
-    loadEnv('covered_car'), loadEnv('fire_hydrant'), loadEnv('portable_generator'), loadEnv('hand_truck'),
+    loadEnv('covered_car'), loadEnv('fire_hydrant'),
     loadEnv('barrel_01'), loadEnv('plastic_crate_01'), loadEnv('old_tyre'),
     loadEnv('propane_tank'), loadEnv('metal_jerrycan'), loadEnv('metal_jerrycan_green'),
     loadEnv('wooden_bench'),
@@ -123,14 +123,13 @@ export async function loadNatureAndProps(scene, gltfLoader, mats, colliders, int
   const batch2Promise = Promise.all([
     loadEnv('coastal_cliff_01'), loadEnv('coastal_cliff_02'), loadEnv('coast_rocks_01'),
     loadEnv('rock_moss_01'), loadEnv('rock_moss_02'), loadEnv('boulder_01'),
-    loadEnv('fir_tree_a'), loadEnv('fir_tree_b'), loadEnv('pine_tree_a'), loadEnv('pine_tree_b'),
-    loadEnv('island_tree_01'), loadEnv('island_tree_02'),
+    loadEnv('fir_tree_a'), loadEnv('pine_tree_a'), loadEnv('island_tree_01'),
     loadEnv('fern_02_b'), loadEnv('shrub_02_a'), loadEnv('shrub_02_b'),
   ]);
 
   const [
     pier1, pier2, pier3, dockHw, lifebuoy, oceanBuoy,
-    polePlain, poleTrans, coveredCar, hydrant, gen, handTruck,
+    polePlain, poleTrans, coveredCar, hydrant,
     barrel, crate, tyre, propane, jRed, jGreen, bench,
   ] = await batch1Promise;
 
@@ -218,17 +217,9 @@ export async function loadNatureAndProps(scene, gltfLoader, mats, colliders, int
     }
   }
 
-  // Street & harbour dressing props (Parked_CoveredCar moved behind alley so W2 School <-> Warehouse alley stays open!)
+  // Street & harbour dressing props (warehouses & Co-op clutter removed!)
   placeGrounded(coveredCar, 'Parked_CoveredCar', -30.1, 0.08, 22.0, 0, 1.0, true);
   placeGrounded(hydrant, 'FireHydrant_W', -8.4, 0.08, 2.55, 0, 0.95);
-  placeGrounded(hydrant, 'FireHydrant_E', 17.8, 0.08, 2.55, 180, 0.95);
-  placeGrounded(gen, 'Coop_Generator', 14.6, 0.08, 7.6, 16, 1.0, true);
-  placeGrounded(handTruck, 'Coop_HandTruck', 16.0, 0.08, 7.2, -32, 1.0);
-  placeGrounded(barrel, 'Coop_OilDrum_1', 18.6, 0.08, 7.4, 12, 1.0, true);
-  placeGrounded(barrel, 'Coop_OilDrum_2', 19.25, 0.08, 7.2, -25, 1.0, true);
-  placeGrounded(crate, 'Coop_FishCrate_1', 17.1, 0.08, 7.8, 8, 1.25);
-  placeGrounded(crate, 'Coop_FishCrate_2', 17.1, 0.40, 7.8, -10, 1.25);
-  placeGrounded(tyre, 'Coop_SpareTyre', 31.2, 0.08, 7.8, 0, 1.1);
   placeGrounded(propane, 'RWash_Propane_1', 10.35, 0.08, 9.2, 20, 1.15);
   placeGrounded(propane, 'RWash_Propane_2', 10.75, 0.08, 9.25, -15, 1.15);
   placeGrounded(propane, 'Shop_Propane_1', -7.05, 0.08, 6.2, 10, 1.15);
@@ -255,8 +246,8 @@ export async function loadNatureAndProps(scene, gltfLoader, mats, colliders, int
   placeGrounded(crate, 'Akichi_Crate', -34.5 + 83.8, 0.11, 14.8 + 0.4, 14, 1.25, true);
   placeGrounded(barrel, 'Akichi_Drum', -45.0 + 83.8, 0.11, 15.3 + 0.4, 28, 1.0, true);
 
-  // Batch 2: Coastal Cliffs, Rocks & Instanced PolyHaven Forest (already downloaded in parallel!)
-  const [cliff1, cliff2, crocks, moss1, moss2, bould, firA, firB, pineA, pineB, broad1, broad2, fernB, shrubA, shrubB] =
+  // Batch 2: Coastal Cliffs, Rocks & Instanced PolyHaven Forest (3 untouched species, already downloaded in parallel!)
+  const [cliff1, cliff2, crocks, moss1, moss2, bould, firA, pineA, broad1, fernB, shrubA, shrubB] =
     await batch2Promise;
 
   const placeAbs = (proto, nm, ux, uy, uz, yawDeg, scale) => {
@@ -313,14 +304,11 @@ export async function loadNatureAndProps(scene, gltfLoader, mats, colliders, int
     EastHeadland: [],
   });
 
-  // Normalize tree prototypes and scatter via spatially chunked THREE.InstancedMesh (~195 crisp trees)
+  // Normalize 3 untouched PolyHaven tree species and scatter 120 lush hillside trees
   const treeDefs = [
     { p: firA, h: 12.8, zones: makeZoneBuckets() },
-    { p: firB, h: 11.2, zones: makeZoneBuckets() },
-    { p: pineA, h: 12.4, zones: makeZoneBuckets() },
-    { p: pineB, h: 10.4, zones: makeZoneBuckets() },
+    { p: pineA, h: 12.2, zones: makeZoneBuckets() },
     { p: broad1, h: 10.6, zones: makeZoneBuckets() },
-    { p: broad2, h: 9.2, zones: makeZoneBuckets() },
   ].filter((t) => t.p);
   treeDefs.forEach((td) => {
     td.p.updateMatrixWorld(true);
@@ -337,17 +325,17 @@ export async function loadNatureAndProps(scene, gltfLoader, mats, colliders, int
   });
 
   let placed = 0;
-  for (let i = 0; i < 360 && placed < 95; i++) {
+  for (let i = 0; i < 320 && placed < 65; i++) {
     const wx = -78 + rng() * 158;
     const wz = 28.8 + rng() * 27.0;
     if (distanceToApproachRoadU(wx, wz).dist < 6.2) continue;
     const wy = computeIslandHeightU(wx, wz);
     if (wy < 0.05) continue;
     const td = treeDefs[Math.floor(rng() * treeDefs.length)];
-    td.zones[zoneOf(wx, wz)].push(makeXform(wx, wy - 0.65, wz, (rng() - 0.5) * 0.08, rng() * Math.PI * 2, (rng() - 0.5) * 0.08, td.normScale * (0.94 + rng() * 0.48)));
+    td.zones[zoneOf(wx, wz)].push(makeXform(wx, wy - 0.65, wz, (rng() - 0.5) * 0.08, rng() * Math.PI * 2, (rng() - 0.5) * 0.08, td.normScale * (0.96 + rng() * 0.52)));
     placed++;
   }
-  for (let i = 0; i < 700 && placed < 195; i++) {
+  for (let i = 0; i < 650 && placed < 120; i++) {
     const wx = -118 + rng() * 240;
     const wz = -52 + rng() * 168;
     const onBack = wz > 42;
@@ -356,9 +344,9 @@ export async function loadNatureAndProps(scene, gltfLoader, mats, colliders, int
     if (distanceToApproachRoadU(wx, wz).dist < 6.2) continue;
     const wy = computeIslandHeightU(wx, wz);
     if (wy < 1.8) continue;
-    const idx = rng() < 0.68 ? Math.floor(rng() * Math.min(4, treeDefs.length)) : Math.min(treeDefs.length - 1, 4 + Math.floor(rng() * 2));
+    const idx = rng() < 0.66 ? Math.floor(rng() * Math.min(2, treeDefs.length)) : treeDefs.length - 1;
     const td = treeDefs[idx];
-    td.zones[zoneOf(wx, wz)].push(makeXform(wx, wy - 0.75, wz, (rng() - 0.5) * 0.09, rng() * Math.PI * 2, (rng() - 0.5) * 0.09, td.normScale * (0.92 + rng() * 0.56)));
+    td.zones[zoneOf(wx, wz)].push(makeXform(wx, wy - 0.75, wz, (rng() - 0.5) * 0.09, rng() * Math.PI * 2, (rng() - 0.5) * 0.09, td.normScale * (0.94 + rng() * 0.58)));
     placed++;
   }
   treeDefs.forEach((td, i) => {
@@ -375,7 +363,7 @@ export async function loadNatureAndProps(scene, gltfLoader, mats, colliders, int
     { p: shrubA, s: 1.35, zones: makeZoneBuckets() },
     { p: shrubB, s: 1.45, zones: makeZoneBuckets() },
   ].filter((u) => u.p);
-  for (let i = 0; i < 95; i++) {
+  for (let i = 0; i < 60; i++) {
     const wx = -64 + rng() * 132;
     const wz = 27.8 + rng() * 20.0;
     if (distanceToApproachRoadU(wx, wz).dist < 5.6) continue;
@@ -398,9 +386,9 @@ export async function loadNatureAndProps(scene, gltfLoader, mats, colliders, int
     { p: moss2, zones: makeZoneBuckets() },
     { p: bould, zones: makeZoneBuckets() },
   ].filter((r) => r.p);
-  for (let i = 0; i < 48; i++) {
+  for (let i = 0; i < 36; i++) {
     let wx, wz;
-    if (i < 32) {
+    if (i < 24) {
       wx = -64 + rng() * 130;
       wz = 27.5 + rng() * 18.0;
     } else {

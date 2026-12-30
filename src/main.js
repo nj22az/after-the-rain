@@ -4,7 +4,7 @@ import { MeshoptDecoder } from '../vendor/meshopt_decoder.mjs';
 import { u2t, uYaw } from './coords.js';
 import { createMaterialLibrary, loadOvercastEnvMap, loadDuskEnvMap } from './materials.js';
 import { buildTerrainAndRoads } from './world-terrain.js';
-import { buildHarbourInfrastructure, loadHarbourProps, MinatoShotenShop } from './world-buildings.js';
+import { buildHarbourInfrastructure, loadHarbourProps, loadChisum, MinatoShotenShop } from './world-buildings.js';
 import { loadNatureAndProps } from './world-nature.js';
 import { MarineElectricalSchool } from './world-school.js';
 import { loadRutaActor, loadThuanGltf, placeThuanActor } from './actors.js';
@@ -120,13 +120,16 @@ let gltfLoaderRef = null;
 let natureGroups = null;
 let actors = [];
 let culledForSchool = false;
+let playableReady = false;
 const loadTimings = {
   firstFrameMs: null,
   overcastEnvMs: null,
   harbourPropsMs: null,
+  shopExteriorMs: null,
+  playableMs: null,
   natureMs: null,
   rutaMs: null,
-  shopExteriorMs: null,
+  chisumMs: null,
   shopInteriorMs: null,
   loadDoneMs: null,
 };
@@ -150,7 +153,6 @@ const OCCLUDED_TOWN_NAMES = [
   'Ruta_Hero_Actor',
   'Chisum_Vessel_OuterCove',
   'Arrival_Coastal_Boat',
-  'East_Fisheries_Coop',
   'Doraemon_Akichi_EmptyLot',
   'Vending_MinatoDrinks_Red',
   'Vending_Shiokaze_Blue',
@@ -319,10 +321,10 @@ async function boot() {
     onSubtitle: showSubtitle,
     onInsideChange: (inside) => applyIndoorOcclusionCulling(inside),
     onLoaded: (s) => {
-      if (player && player.warps[6]) {
-        player.warps[6].pos.copy(s.anchors.spawn);
+      if (player && player.warps[5]) {
+        player.warps[5].pos.copy(s.anchors.spawn);
       }
-      if (loadPill && loadDone) loadPill.classList.add('done');
+      if (loadPill && playableReady) loadPill.classList.add('done');
     },
   });
   shop = new MinatoShotenShop(scene, gltfLoader, lampLights, {
@@ -367,7 +369,7 @@ async function boot() {
         if (loadPill) loadPill.classList.remove('done');
         shop.ensureInteriorLoaded(() => loadThuanGltf(gltfLoader));
       }
-      if (idx === 6 && school && !school.interiorLoaded) {
+      if (idx === 5 && school && !school.interiorLoaded) {
         if (loadPill) loadPill.classList.remove('done');
         school.ensureInteriorLoaded();
       }
@@ -423,17 +425,10 @@ async function boot() {
   };
   animate();
 
-  // Phase 2: Stream ALL harbour waves IN PARALLEL; Shop Interior + Thuan load lazily!
-  setStatus('Streaming coastal harbour, shopfront & actors…');
-  let shopExtDone = false;
-  let propsDone = false;
-  let natureDone = false;
-  const updateStreamStatus = () => {
-    if (loadDone) return;
-    if (!propsDone) setStatus('Loading harbour, R-WASH & boat…');
-    else if (!natureDone) setStatus('Planting coastal forest…');
-    else if (!shopExtDone) setStatus('Streaming Minato Shōten storefront…');
-  };
+  // Phase 2: Tiered Non-Blocking Stream!
+  // Tier 0 (fast playable core — hides #load-pill immediately): Overcast 512 HDRI + Boat/R-WASH/Fuel/Vending + Shop Exterior
+  // Tier 1 (concurrent background stream, NEVER blocks play): Forest/Cliffs/Piers + Ruta + Chisum
+  setStatus('Loading harbour, shop & laundry…');
 
   const overcastEnvPromise = loadOvercastEnvMap(renderer).then((em) => {
     atmosphere.setEnvMap('overcast', em);
@@ -442,24 +437,7 @@ async function boot() {
 
   const harbourPromise = loadHarbourProps(scene, gltfLoader, mats, colliders, interactables, lampLights, vendingGlowLight).then((res) => {
     boatObj = res.boatObj;
-    propsDone = true;
     loadTimings.harbourPropsMs = Math.round(performance.now());
-    if (culledForSchool) applyIndoorOcclusionCulling(true);
-    updateStreamStatus();
-  });
-
-  const naturePromise = loadNatureAndProps(scene, gltfLoader, mats, colliders, interactables, () => {}).then((res) => {
-    buoyObj = res.buoyObj;
-    natureGroups = res.natureGroups;
-    natureDone = true;
-    loadTimings.natureMs = Math.round(performance.now());
-    if (culledForSchool) applyIndoorOcclusionCulling(true);
-    updateStreamStatus();
-  });
-
-  const rutaPromise = loadRutaActor(scene, gltfLoader, vendingGlowLight, interactables).then((ruta) => {
-    if (ruta) actors.push(ruta);
-    loadTimings.rutaMs = Math.round(performance.now());
     if (culledForSchool) applyIndoorOcclusionCulling(true);
   });
 
@@ -468,32 +446,54 @@ async function boot() {
       player.shopDoorCenter.copy(s.doorCenter);
       player.warps[0].pos.set(s.doorCenter.x - 0.35, s.floorY + 0.05, s.doorCenter.z - 2.15);
     }
-    shopExtDone = true;
     loadTimings.shopExteriorMs = Math.round(performance.now());
     if (culledForSchool) applyIndoorOcclusionCulling(true);
-    updateStreamStatus();
   });
 
-  await Promise.all([overcastEnvPromise, harbourPromise, naturePromise, rutaPromise, shopExteriorPromise]);
+  // Start Tier 1 concurrently right alongside Tier 0
+  const naturePromise = loadNatureAndProps(scene, gltfLoader, mats, colliders, interactables, () => {}).then((res) => {
+    buoyObj = res.buoyObj;
+    natureGroups = res.natureGroups;
+    loadTimings.natureMs = Math.round(performance.now());
+    if (culledForSchool) applyIndoorOcclusionCulling(true);
+  });
 
-  // Apply dusk/overcast multiplier cleanly to newly added lights
+  const rutaPromise = loadRutaActor(scene, gltfLoader, vendingGlowLight, interactables).then((ruta) => {
+    if (ruta) actors.push(ruta);
+    loadTimings.rutaMs = Math.round(performance.now());
+    if (culledForSchool) applyIndoorOcclusionCulling(true);
+  });
+
+  const chisumPromise = loadChisum(scene, gltfLoader).then(() => {
+    loadTimings.chisumMs = Math.round(performance.now());
+    if (culledForSchool) applyIndoorOcclusionCulling(true);
+  });
+
+  // Unlock playability as soon as Tier 0 finishes!
+  await Promise.all([overcastEnvPromise, harbourPromise, shopExteriorPromise]);
   atmosphere.applyMood(atmosphere.isDusk);
-  loadDone = true;
-  loadTimings.loadDoneMs = Math.round(performance.now());
+  playableReady = true;
+  loadTimings.playableMs = Math.round(performance.now());
   if (loadPill) loadPill.classList.add('done');
   showSubtitle(
     isTouchDevice
       ? 'Touch joystick to walk · Drag right to look · Tap prompts to interact'
-      : 'Drag to look · WASD walk · E interact · L dusk · R rain · 1–7 jump',
+      : 'Drag to look · WASD walk · E interact · L dusk · R rain · 1–6 jump',
     4.5
   );
 
-  // Silent background prefetch: Shop interior + Thuan first, then Dusk HDRI (zero boot delay!)
+  // Wait quietly for Tier 1 background wave to complete
+  await Promise.all([naturePromise, rutaPromise, chisumPromise]);
+  atmosphere.applyMood(atmosphere.isDusk);
+  loadDone = true;
+  loadTimings.loadDoneMs = Math.round(performance.now());
+
+  // Tier 2 silent background prefetch: Shop interior + Thuan, then Dusk 512 HDRI
   setTimeout(() => {
     if (shop && !shop.interiorLoaded && !shop.loadingPromise) {
       shop.ensureInteriorLoaded(() => loadThuanGltf(gltfLoader));
     }
-  }, 1500);
+  }, 2000);
   setTimeout(() => {
     if (atmosphere && !atmosphere.envMaps.dusk) {
       loadDuskEnvMap(renderer).then((em) => atmosphere?.setEnvMap('dusk', em));
@@ -503,6 +503,7 @@ async function boot() {
 
 // Debug inspection hook for visual QA verification
 window.__ATR_DEBUG = {
+  isPlayable: () => playableReady,
   isReady: () => loadDone,
   setView: (ux, uy, uz, tx, ty, tz) => {
     if (!player) return;
@@ -537,6 +538,7 @@ window.__ATR_DEBUG = {
   getCullingState: () => ({
     culledForSchool,
     shopVisible: scene.getObjectByName('Minato_Shoten_Hero')?.visible ?? null,
+    rwashVisible: scene.getObjectByName('R_WASH_CoinLaundry')?.visible ?? null,
     coopVisible: scene.getObjectByName('East_Fisheries_Coop')?.visible ?? null,
     northSkirtVisible: natureGroups?.NorthSchoolSkirt?.visible ?? null,
     centerHillVisible: natureGroups?.CenterHill?.visible ?? null,

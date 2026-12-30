@@ -41,7 +41,6 @@ export class PlayerController {
       { pos: new THREE.Vector3(-3.5, 0.17, -7.2), yaw: uYaw(90), label: 'Minato Shōten' },
       { pos: u2t(-12.0, 0.30, -7.2), yaw: Math.atan2(-(6.0 - -12.0), -(-10.5 - 7.2)), label: 'Main Street' },
       { pos: u2t(8.0, 0.18, 5.8), yaw: uYaw(0), label: 'R-WASH Laundry' },
-      { pos: u2t(25.5, 0.12, 4.2), yaw: uYaw(18), label: 'Fisheries Co-op' },
       { pos: u2t(-2.6, 0.12, -21.0), yaw: uYaw(16), label: 'Arrival Boat Quay' },
       { pos: u2t(44.3, 0.12, 2.4), yaw: uYaw(0), label: 'Empty Lot (空き地)' },
       { pos: new THREE.Vector3(-36.50, 0.13, -7.25), yaw: 0, label: 'Marine Electrical School' },
@@ -62,7 +61,7 @@ export class PlayerController {
       if (e.code === 'Escape') this.cb.onCloseDialogue?.();
       if (e.code.startsWith('Digit')) {
         const n = parseInt(e.code.slice(5), 10);
-        if (n >= 1 && n <= 7) this.warpTo(n - 1);
+        if (n >= 1 && n <= 6) this.warpTo(n - 1);
       }
     });
     window.addEventListener('keyup', (e) => this.keys.delete(e.code));

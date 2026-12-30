@@ -1,22 +1,21 @@
-# Handover — After the Rain (`R04b-FastBoot`, Three.js r179)
+# Handover — After the Rain (`R05-FastCore-NoWarehouses`, Three.js r179)
 
 - **Date:** 30 December 2026
-- **Promoted Source Revision:** `/Volumes/Development/Builds/AfterTheRain/ThreeJS-Coastal-Island-R04b-FastBoot/app/`
-- **Rollback Reference:** `archive/threejs-r03b-touch-gate` / tag `v5-threejs-r03b-touch-gate` (`636a8c8`, `R03b-Touch-Gate`).
-- **Locked Assets Unchanged:**
-  - `assets/models/marine_electrical_school_v4_1.glb`: `17,352,560` B, SHA-256 `4ffa80b36d6c5c7d4a76620307b33328ba9993f5e2e897c40590810aae19ee8c`.
-  - `thuan.glb`, `ruta.glb`, and all 6 PolyHaven hillside tree GLBs byte-for-byte identical.
-- **What Changed vs. R03b (`636a8c8`):**
-  - **Storefronts face the dock:** Rotated both `Minato_Shoten_Hero` (`shop_exterior.glb` + `shop_interior.glb`) and `R_WASH_CoinLaundry` (`rwash.glb`) from `uYaw(180)` to `0` so both open directly South onto Main Street & the Arrival Boat Quay; updated Thuan's 5 interior stations, `1 Shop` warp, shop lighting, and doorway chime to match.
-  - **Split Minato Shōten (same lazy pattern as School):** `shop_exterior.glb` (`4.83 MB`, watertight shell/roof/awning/sign/`みかん` crate) boots immediately; `shop_interior.glb` (`11.53 MB`, stocked shelves/labels/counter/Maneki Neko) + `thuan.glb` (`4.85 MB`) stream lazily on approach (`< 18 m` post-boot), `1 Shop` warp, or silent background prefetch (`1.5 s` after `loadDone`).
-  - **Asset optimization:** `chisum.glb` (`2.78 → 0.84 MB`, invisible interior removed offshore), `rwash.glb` (`1.60 → 0.85 MB`), `harbour_coop_sign` & `decal_grime_strip` (`963 KB PNG → 301 KB WebP`).
-  - **Zero-waterfall parallel streaming:** `<link rel="modulepreload">` for Three.js/GLTFLoader/Meshopt, instant Frame 1 without blocking on HDRIs, lazy/idle-prefetched `sky_dusk_1k.hdr`, concurrent harbour/nature/ruta/shop-exterior waves.
-- **Measured A/B Load Benchmark (`R03b` vs. `R04b`, Chrome Metal WebGL2, cache disabled):**
-  - Startup transfer: `65.93 MB → 31.82 MB` (**−51.7%**)
-  - HTTP requests: `586 → 303` (**−48.3%**)
-  - Main Street draw calls: `4,803 → 2,157` (**−55.1%**)
-  - Unthrottled local load: `6.36 s → 3.53 s` (1st frame `0.85 s`)
-  - Simulated `20 Mbps / 40 ms` load: `30.31 s → 14.82 s` (**2.05× faster**, 1st frame `3.31 s`)
-  - Console/page/HTTP errors: `0 / 0 / 0`
-- **Archives Preserved:** `archive/threejs-r03b-touch-gate` (`v5`), `archive/threejs-r02-school` (`v4`), `archive/threejs-r01-pre-school` (`v3`), `archive/unity-webgl-pass14` (`v2`), `archive/threejs-demo` (`v1`).
-- **Scope Preserved:** Zero private teaching/research materials, zero raw paid assets, zero avatar substitutions, no claim of physical iPhone FPS (mobile checks run in Chrome touch emulation `390×844`).
+- **Promoted Source Revision:** `/Volumes/Development/Builds/AfterTheRain/ThreeJS-Coastal-Island-R05-FastCore-NoWarehouses/app/`
+- **Rollback Reference:** `archive/threejs-r04b-fastboot` / tag `v6-threejs-r04b-fastboot` (`2d24181`, last build with both warehouses).
+- **Locked Assets Unchanged:** `marine_electrical_school_v4_1.glb` (`17,352,560` B, SHA-256 `4ffa80b36d6c5c7d4a76620307b33328ba9993f5e2e897c40590810aae19ee8c`), `thuan.glb`, `ruta.glb`, `island_tree_01.glb`, `fir_tree_a.glb`, `pine_tree_a.glb`.
+- **Changes vs. R04b (`2d24181`):**
+  - Removed both warehouses (`West_Brick_Warehouse`, `East_Fisheries_Coop`), Co-op props/sign, `4 Co-op` warp button (renumbered HUD `1 Shop`, `2 Street`, `3 Laundry`, `4 Quay`, `5 Lot`, `6 School`), and unused warehouse material/texture generators (`brickWall`, `shutterSteel`, `industrialWindow`, `dumpsterGreen`).
+  - Kept **Minato Shōten (`みなと商店`)**, **R-WASH**, **Marine Electrical School**, **Empty Lot (`空き地`)**, Arrival Boat Quay, ferry shelter, diesel pumps, vending machines, Chisum, Ruta, Thuan, and 3-species lush hillside forest (120 trees).
+  - Tightened `shop_exterior.glb` (`4.83 → 3.08 MB`, moved back-room clutter `Back1_00048`/`Back1_00049` to lazy `shop_interior.glb` `13.28 MB`).
+  - Downsampled HDRIs `1024×512 → 512×256` (`sky_overcast_512.hdr` `360 KB`, `sky_dusk_512.hdr` `269 KB` vs. `2.0 MB` each).
+  - Removed 3 redundant duplicate tree GLBs (`island_tree_02`, `fir_tree_b`, `pine_tree_b`).
+  - Tiered non-blocking startup: `#load-pill` hides when Tier 0 completes (overcast HDRI + boat/R-WASH/pumps/vending + shop exterior); Tier 1 (forest/Ruta/Chisum) & Tier 2 (shop interior/Thuan/dusk HDRI) stream quietly in the background.
+- **Measured Performance (`R03b → R04b → R05`, Chrome Metal WebGL2, cache disabled):**
+  - Transfer: `65.93 MB → 31.82 MB → 24.86 MB` (**−62.3% vs R03b**)
+  - HTTP requests: `586 → 303 → 268` (**−54.3% vs R03b**)
+  - Main Street draw calls: `4,803 → 2,157 → 998` (**−79.2% vs R03b**)
+  - Main Street triangles: `15.28M → 11.95M → 3.89M` (**−74.5% vs R03b**)
+  - `20 Mbps / 40 ms` broadband: `30.31 s → 14.0 s → 11.61 s playable / 12.46 s full` (**2.61× faster than R03b**)
+- **Archives Preserved:** `archive/threejs-r04b-fastboot` (`v6`), `archive/threejs-r03b-touch-gate` (`v5`), `archive/threejs-r02-school` (`v4`), `archive/threejs-r01-pre-school` (`v3`), `archive/unity-webgl-pass14` (`v2`), `archive/threejs-demo` (`v1`).
+- **Scope Preserved:** Zero private teaching/research materials, zero raw paid assets, zero avatar substitutions. Mobile checks use Chrome touch emulation (`390×844`) — no physical iPhone claim.
