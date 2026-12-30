@@ -7,6 +7,7 @@ import { buildTerrainAndRoads } from './world-terrain.js';
 import { buildHarbourInfrastructure, loadHarbourProps, loadChisum, MinatoShotenShop } from './world-buildings.js';
 import { loadNatureAndProps } from './world-nature.js';
 import { MarineElectricalSchool, SCHOOL_WORLD_POS } from './world-school.js';
+import { buildJapaneseStreetCraft } from './world-street-props.js';
 import { loadRutaActor, loadThuanGltf, placeThuanActor } from './actors.js';
 import { AtmosphereSystem } from './atmosphere.js';
 import { PlayerController } from './player.js';
@@ -314,9 +315,10 @@ async function boot() {
   // Build material library (fast local WebP textures) WITHOUT blocking on HDRI download/PMREM!
   const mats = await createMaterialLibrary(renderer);
 
-  // Phase 1: Instant terrain, ocean, wharf, seawall, procedural sky + IBL, School exterior & relocated Empty Lot!
+  // Phase 1: Instant terrain, ocean, wharf, seawall, procedural sky + IBL, School exterior, Japanese street craft & Empty Lot!
   const { oceanUniforms } = buildTerrainAndRoads(scene, mats);
   buildHarbourInfrastructure(scene, mats, colliders, lampGlows, lampAnchors);
+  buildJapaneseStreetCraft(scene, mats, colliders);
   school = new MarineElectricalSchool(scene, gltfLoader, mats, colliders, interactables, lampGlows, lampAnchors, {
     onStatus: setStatus,
     onSubtitle: showSubtitle,

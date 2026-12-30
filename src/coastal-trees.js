@@ -199,14 +199,15 @@ function buildJapaneseBlackPine(rng) {
   ];
   barkParts.push(makeCurvedBranch(trunkPts, 0.34, 0.09, 8, 8, 2.6));
 
-  // 6 organic spreading horizontal Kuromatsu limbs + flat-layered needle-pad cards!
+  // 7 organic spreading horizontal Kuromatsu limbs including lower boughs for fuller silhouette!
   const limbs = [
-    { y: 4.5, yaw: 0.3, len: 3.1, lift: 0.6, padScale: 1.05 },
-    { y: 5.3, yaw: 2.3, len: 2.9, lift: 0.7, padScale: 1.00 },
-    { y: 6.2, yaw: 4.2, len: 2.8, lift: 0.8, padScale: 0.96 },
-    { y: 7.3, yaw: 1.2, len: 2.5, lift: 0.7, padScale: 0.92 },
-    { y: 8.2, yaw: 3.5, len: 2.2, lift: 0.7, padScale: 0.86 },
-    { y: 9.0, yaw: 5.4, len: 1.9, lift: 0.8, padScale: 0.82 },
+    { y: 3.1, yaw: 1.5, len: 2.9, lift: 0.4, padScale: 1.04 },
+    { y: 4.1, yaw: 4.6, len: 3.2, lift: 0.5, padScale: 1.08 },
+    { y: 5.0, yaw: 0.3, len: 3.1, lift: 0.6, padScale: 1.05 },
+    { y: 5.9, yaw: 2.5, len: 2.9, lift: 0.7, padScale: 1.00 },
+    { y: 6.9, yaw: 4.1, len: 2.7, lift: 0.8, padScale: 0.96 },
+    { y: 7.9, yaw: 1.2, len: 2.5, lift: 0.7, padScale: 0.92 },
+    { y: 8.9, yaw: 3.6, len: 2.1, lift: 0.8, padScale: 0.86 },
   ];
   const trunkCurve = new THREE.CatmullRomCurve3(trunkPts);
   for (const lb of limbs) {
@@ -261,13 +262,13 @@ function buildCoastalCedar(rng) {
   ];
   barkParts.push(makeCurvedBranch(trunkPts, 0.32, 0.06, 7, 8, 3.2));
 
-  // Organic spiraling whorls of drooping feathery Sugi fronds (irregular taper, NOT a geometric cone!)
-  const tiers = 9;
+  // Organic spiraling whorls of drooping feathery Sugi fronds (fuller lower skirt down to y=1.5m!)
+  const tiers = 11;
   for (let t = 0; t < tiers; t++) {
     const f = t / (tiers - 1); // 0 bottom .. 1 crown
-    const y = 2.4 + f * 8.9;
-    const cardsInTier = f > 0.72 ? 3 : (f > 0.35 ? 4 : 4);
-    const radius = THREE.MathUtils.lerp(2.75, 0.95, Math.pow(f, 0.92)) * (0.86 + rng() * 0.30);
+    const y = 1.5 + f * 9.8;
+    const cardsInTier = f > 0.72 ? 3 : 4;
+    const radius = THREE.MathUtils.lerp(3.05, 0.95, Math.pow(f, 0.92)) * (0.86 + rng() * 0.30);
     const cardW = radius * 1.15;
     const cardH = radius * 1.48;
     const baseYaw = t * 1.18 + rng() * 0.4;

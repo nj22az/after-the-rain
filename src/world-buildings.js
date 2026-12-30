@@ -6,6 +6,7 @@ import {
   evaluateApproachRoad,
 } from './coords.js';
 import { enhanceGltfMaterials } from './materials.js';
+import { buildVendingBankAndCanopy } from './world-vending.js';
 
 function makeBoxU(w, h, d, ux, uy, uz, mat, name = '', cast = true, receive = true) {
   const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
@@ -450,13 +451,10 @@ export async function loadHarbourProps(scene, gltfLoader, mats, colliders, inter
       );
     });
 
-  const [boatG, rwashG, pumpG, vendRedG, vendBlueG, vendBinG, dokanG] = await Promise.all([
+  const [boatG, rwashG, pumpG, dokanG] = await Promise.all([
     loadG('./assets/models/arrival_boat.glb'),
     loadG('./assets/models/rwash.glb'),
     loadG('./assets/models/marine_fuel_pump.glb'),
-    loadG('./assets/models/vending_machine_red.glb'),
-    loadG('./assets/models/vending_machine_blue.glb'),
-    loadG('./assets/models/vending_recycle_bin.glb'),
     loadG('./assets/models/doraemon_dokan_pipes.glb'),
   ]);
 
@@ -498,6 +496,175 @@ export async function loadHarbourProps(scene, gltfLoader, mats, colliders, inter
     addGlowPool(scene, mats.baked.glowHalo, rwFrontPos, 0.08, 0xdceeff, 1.8, 5.8, 0.42, 0.04, lampGlows);
     lampAnchors.push({ pos: rwFrontPos, color: 0xeef6ff, duskI: 8.5, dayI: 1.2, distance: 14 });
 
+    // ── Pass 1: Architectural Japanese Coastal Coin-Laundry Exterior Overhaul (keeps interior washers intact!) ──
+    const rwTrim = new THREE.Group();
+    rwTrim.name = 'R_WASH_Exterior_Trim';
+    // Convert world-space boxes cleanly into R_WASH local coordinates by placing rwTrim directly in scene & attaching? Even cleaner: compute offsets relative to rw.position!
+    rwTrim.position.set(0, 0, 0);
+    const x0 = rwashBounds.min.x, x1 = rwashBounds.max.x;
+    const y0 = rwashBounds.min.y, y1 = rwashBounds.max.y;
+    const z0 = rwashBounds.min.z, z1 = rwashBounds.max.z;
+    const rW = x1 - x0, rD = z1 - z0, rH = y1 - y0;
+    const rCx = (x0 + x1) * 0.5, rCz = (z0 + z1) * 0.5;
+
+    const sidingMat = new THREE.MeshStandardMaterial({
+      map: mats.roofMetal.map ? mats.roofMetal.map.clone() : null,
+      normalMap: mats.roofMetal.normalMap ? mats.roofMetal.normalMap.clone() : null,
+      roughnessMap: mats.roofMetal.roughnessMap ? mats.roofMetal.roughnessMap.clone() : null,
+      color: 0xc8d2d9,
+      roughness: 0.68,
+      metalness: 0.24,
+    });
+    if (sidingMat.map) { sidingMat.map.repeat.set(3.2, 1.0); sidingMat.map.needsUpdate = true; }
+    if (sidingMat.normalMap) { sidingMat.normalMap.repeat.set(3.2, 1.0); sidingMat.normalMap.needsUpdate = true; }
+    if (sidingMat.roughnessMap) { sidingMat.roughnessMap.repeat.set(3.2, 1.0); sidingMat.roughnessMap.needsUpdate = true; }
+
+    const navyBandMat = new THREE.MeshStandardMaterial({ color: 0x1e3850, roughness: 0.54, metalness: 0.28 });
+    const plinthMat = new THREE.MeshStandardMaterial({
+      map: mats.concreteDark.map, normalMap: mats.concreteDark.normalMap,
+      color: 0x4b5054, roughness: 0.88, metalness: 0.0,
+    });
+    const steelTrim = mats.oldSteel;
+    const galvTrim = mats.galvSteel;
+
+    const addBoxW = (w, h, d, cx, cy, cz, mat, cast = false, recv = true) => {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+      m.position.set(cx, cy, cz);
+      m.castShadow = cast; m.receiveShadow = recv;
+      rwTrim.add(m);
+      return m;
+    };
+
+    // Corrugated siding cladding strictly OUTSIDE East, West, North walls (zero interior z-fighting!)
+    addBoxW(0.04, rH - 0.36, rD - 0.04, x1 + 0.04, y0 + 0.36 + (rH - 0.36) * 0.5, rCz, sidingMat, false, true);
+    addBoxW(0.04, rH - 0.36, rD - 0.04, x0 - 0.04, y0 + 0.36 + (rH - 0.36) * 0.5, rCz, sidingMat, false, true);
+    addBoxW(rW + 0.08, rH - 0.36, 0.04, rCx, y0 + 0.36 + (rH - 0.36) * 0.5, z0 - 0.04, sidingMat, false, true);
+
+    // Charcoal concrete base plinth + drip cap wrapping East, West, North walls
+    addBoxW(0.08, 0.42, rD + 0.10, x1 + 0.04, y0 + 0.17, rCz, plinthMat);
+    addBoxW(0.08, 0.42, rD + 0.10, x0 - 0.04, y0 + 0.17, rCz, plinthMat);
+    addBoxW(rW + 0.14, 0.42, 0.08, rCx, y0 + 0.17, z0 - 0.04, plinthMat);
+
+    // Pass 2 Audit Fix: Realistic smoked architectural coin-laundry window (subtle interior depth, zero flat cartoon sticker!)
+    const winCanvas = document.createElement('canvas');
+    winCanvas.width = 512; winCanvas.height = 384;
+    const wc = winCanvas.getContext('2d');
+    const wg = wc.createLinearGradient(0, 0, 0, 384);
+    wg.addColorStop(0, '#1f303d'); wg.addColorStop(0.45, '#192630'); wg.addColorStop(1, '#121a21');
+    wc.fillStyle = wg; wc.fillRect(0, 0, 512, 384);
+    // Subtle diagonal glass sky sheen
+    wc.fillStyle = 'rgba(180,210,232,0.12)';
+    wc.beginPath(); wc.moveTo(0, 0); wc.lineTo(220, 0); wc.lineTo(75, 384); wc.lineTo(0, 384); wc.closePath(); wc.fill();
+    // Soft dimmed warm interior hints of 3 front-load stainless drums behind smoked glass
+    for (let di = 0; di < 3; di++) {
+      const dx = 96 + di * 160;
+      wc.fillStyle = 'rgba(175,188,196,0.22)'; wc.fillRect(dx - 54, 178, 108, 186);
+      wc.strokeStyle = 'rgba(210,224,234,0.30)'; wc.lineWidth = 5; wc.beginPath(); wc.arc(dx, 266, 36, 0, Math.PI * 2); wc.stroke();
+      wc.fillStyle = 'rgba(22,36,48,0.55)'; wc.beginPath(); wc.arc(dx, 266, 30, 0, Math.PI * 2); wc.fill();
+    }
+    // Crisp minimalist frosted glass lettering ("24H OPEN" / "大型洗濯・乾燥")
+    wc.fillStyle = 'rgba(240,248,255,0.88)'; wc.font = 'bold 34px -apple-system, sans-serif'; wc.textAlign = 'center';
+    wc.fillText('24H OPEN', 256, 86);
+    wc.fillStyle = 'rgba(175,216,232,0.80)'; wc.font = '600 20px "Hiragino Sans", sans-serif';
+    wc.fillText('大型洗濯・乾燥機', 256, 120);
+    const rwWinTex = new THREE.CanvasTexture(winCanvas);
+    rwWinTex.colorSpace = THREE.SRGBColorSpace;
+    const rwWinW = 1.92, rwWinH = 1.48, rwWinX = x1 - 1.18, rwWinY = y0 + 1.32;
+    addBoxW(rwWinW + 0.14, rwWinH + 0.14, 0.06, rwWinX, rwWinY, z1 + 0.025, steelTrim);
+    const rwWinBack = new THREE.Mesh(
+      new THREE.PlaneGeometry(rwWinW, rwWinH),
+      new THREE.MeshStandardMaterial({ map: rwWinTex, emissive: 0x9ac4dc, emissiveMap: rwWinTex, emissiveIntensity: 0.24, roughness: 0.08, metalness: 0.28 })
+    );
+    rwWinBack.position.set(rwWinX, rwWinY, z1 + 0.058);
+    rwTrim.add(rwWinBack);
+    // Clean horizontal transom bar underneath "24H OPEN" instead of slicing vertically through text!
+    addBoxW(rwWinW, 0.045, 0.07, rwWinX, rwWinY + 0.18, z1 + 0.048, steelTrim);
+    addBoxW(rwWinW + 0.20, 0.08, 0.14, rwWinX, rwWinY - rwWinH * 0.5 - 0.06, z1 + 0.06, mats.concreteDark);
+
+    // Signature Japanese coastal navy upper accent fascia band + galvanized parapet coping cap around all 4 sides!
+    const bandY = y1 - 0.24;
+    addBoxW(rW + 0.14, 0.32, 0.06, rCx, bandY, z1 + 0.02, navyBandMat);
+    addBoxW(rW + 0.14, 0.32, 0.06, rCx, bandY, z0 - 0.02, navyBandMat);
+    addBoxW(0.06, 0.32, rD + 0.10, x1 + 0.03, bandY, rCz, navyBandMat);
+    addBoxW(0.06, 0.32, rD + 0.10, x0 - 0.03, bandY, rCz, navyBandMat);
+    // Overhanging parapet coping cap
+    addBoxW(rW + 0.24, 0.12, 0.22, rCx, y1 + 0.04, z1 + 0.03, steelTrim, true, true);
+    addBoxW(rW + 0.24, 0.12, 0.22, rCx, y1 + 0.04, z0 - 0.03, steelTrim, true, true);
+    addBoxW(0.22, 0.12, rD + 0.22, x1 + 0.03, y1 + 0.04, rCz, steelTrim, true, true);
+    addBoxW(0.22, 0.12, rD + 0.22, x0 - 0.03, y1 + 0.04, rCz, steelTrim, true, true);
+    // Corner vertical steel trim pilasters
+    for (const cx of [x0 - 0.03, x1 + 0.03]) {
+      for (const cz of [z0 - 0.03, z1 + 0.03]) {
+        addBoxW(0.11, rH + 0.08, 0.11, cx, y0 + rH * 0.5, cz, steelTrim);
+      }
+    }
+
+    // Twin stainless rooftop dryer exhaust stacks with conical weather cowls + vent box!
+    for (const sz of [rCz - 1.75, rCz + 0.15]) {
+      const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.92, 16), galvTrim);
+      pipe.position.set(rCx - 0.55, y1 + 0.44, sz);
+      pipe.castShadow = true;
+      rwTrim.add(pipe);
+      const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.24, 0.08, 16), steelTrim);
+      collar.position.set(rCx - 0.55, y1 + 0.02, sz);
+      rwTrim.add(collar);
+      const cap = new THREE.Mesh(new THREE.ConeGeometry(0.27, 0.20, 16), galvTrim);
+      cap.position.set(rCx - 0.55, y1 + 1.02, sz);
+      rwTrim.add(cap);
+    }
+    addBoxW(1.15, 0.48, 0.92, rCx + 0.72, y1 + 0.24, rCz - 1.15, galvTrim, true, true);
+    addBoxW(1.25, 0.08, 1.02, rCx + 0.72, y1 + 0.50, rCz - 1.15, steelTrim);
+
+    // Nano Banana R-WASH 24H illuminated fascia signboard centered across South facade!
+    const signW = 3.15;
+    const signH = 1.18;
+    const signY = y1 + 0.42;
+    addBoxW(signW + 0.12, signH + 0.12, 0.12, rCx, signY, z1 + 0.10, steelTrim, true, false);
+    const rwSignMat = new THREE.MeshStandardMaterial({
+      map: mats.realism.rwashSignboard || null,
+      color: 0xffffff,
+      roughness: 0.36,
+      metalness: 0.08,
+      emissive: 0xffffff,
+      emissiveMap: mats.realism.rwashSignboard || null,
+      emissiveIntensity: 0.32,
+    });
+    const rwSignFace = new THREE.Mesh(new THREE.PlaneGeometry(signW, signH), rwSignMat);
+    rwSignFace.position.set(rCx, signY, z1 + 0.165);
+    rwTrim.add(rwSignFace);
+    for (const sx of [rCx - 1.1, rCx + 1.1]) {
+      addBoxW(0.08, 0.42, 0.08, sx, y1 + 0.06, z1 + 0.08, steelTrim);
+    }
+
+    // Sloped dark-steel rain awning over South coin-laundry entrance
+    const awn = new THREE.Mesh(new THREE.BoxGeometry(rW + 0.24, 0.06, 0.88), steelTrim);
+    awn.position.set(rCx, y1 - 0.54, z1 + 0.44);
+    awn.rotation.x = 0.14;
+    awn.castShadow = true;
+    rwTrim.add(awn);
+    for (const ax of [x0 + 0.25, x1 - 0.25]) {
+      const br = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.05, 0.72), steelTrim);
+      br.position.set(ax, y1 - 0.68, z1 + 0.32);
+      br.rotation.x = -0.35;
+      rwTrim.add(br);
+    }
+
+    // External wall AC condenser + electric meter box + conduit on East side wall behind canopy
+    addBoxW(0.32, 0.56, 0.78, x1 + 0.18, y0 + 0.82, z0 + 1.05, mats.concreteWall);
+    const acFan = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.19, 0.04, 16), mats.rubberBlack);
+    acFan.rotation.z = Math.PI / 2;
+    acFan.position.set(x1 + 0.35, y0 + 0.82, z0 + 1.05);
+    rwTrim.add(acFan);
+    addBoxW(0.12, 0.40, 0.28, x1 + 0.08, y0 + 1.55, z0 + 2.05, mats.concreteDark);
+    const cond = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 2.2, 6), galvTrim);
+    cond.position.set(x1 + 0.06, y0 + 1.15, z0 + 2.05);
+    rwTrim.add(cond);
+
+    // Attach trim in R_WASH's parent space via world→local transform (keeps indoor culling automatic!)
+    rw.updateMatrixWorld(true);
+    rwTrim.position.copy(rw.position).negate();
+    rw.add(rwTrim);
+
     addWallColliderU(colliders, 'RWash_W', rwashBounds.min.x, rwashBounds.min.x + 0.25, 0, 2.8, -rwashBounds.max.z, -rwashBounds.min.z);
     addWallColliderU(colliders, 'RWash_E', rwashBounds.max.x - 0.25, rwashBounds.max.x, 0, 2.8, -rwashBounds.max.z, -rwashBounds.min.z);
     addWallColliderU(colliders, 'RWash_N', rwashBounds.min.x, rwashBounds.max.x, 0, 2.8, -rwashBounds.min.z - 0.25, -rwashBounds.min.z);
@@ -522,166 +689,8 @@ export async function loadHarbourProps(scene, gltfLoader, mats, colliders, inter
     lampAnchors.push({ pos: fuelLampPos, color: 0xffe6b0, duskI: 12, dayI: 0, distance: 11 });
   }
 
-  // ── Vending Machines + Recycle Bin Flush Against R-WASH East Wall Under Lean-To Canopy Roof ──
-  const xWall = rwashBounds ? rwashBounds.max.x : 9.933;
-  const apronY = 0.08;
-  const plinthTopY = 0.14;
-  const zMinCan = -8.82;
-  const zMaxCan = -5.08;
-  const lenZCan = zMaxCan - zMinCan; // 3.74 m
-  const zMidCan = (zMinCan + zMaxCan) * 0.5;
-  const projX = 1.92;
-  const xOuter = xWall + projX;
-  const yWallLedger = 2.62;
-  const yEave = 2.34;
-
-  const canopy = new THREE.Group();
-  canopy.name = 'Vending_Canopy_Shelter';
-
-  // Concrete machine plinth pad flush to R-WASH East wall
-  const plinth = new THREE.Mesh(new THREE.BoxGeometry(0.88, plinthTopY - apronY, 3.46), mats.concreteWall);
-  plinth.position.set(xWall + 0.44, apronY + (plinthTopY - apronY) * 0.5, -6.95);
-  plinth.receiveShadow = true;
-  plinth.castShadow = false;
-  canopy.add(plinth);
-
-  // Soft contact-shadow pad grounding the covered vending bay
-  if (mats.contactShadowMat) {
-    const cPad = new THREE.Mesh(new THREE.PlaneGeometry(1.9, 3.8), mats.contactShadowMat);
-    cPad.rotation.x = -Math.PI / 2;
-    cPad.position.set(xWall + 0.90, apronY + 0.015, -6.95);
-    canopy.add(cPad);
-  }
-
-  // Wall ledger beam bolted flush to R-WASH East wall
-  const ledger = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.14, lenZCan), mats.oldSteel);
-  ledger.position.set(xWall + 0.05, yWallLedger, zMidCan);
-  ledger.castShadow = true;
-  canopy.add(ledger);
-
-  // Two outer corner galvanized steel posts + bolted base plates + knee braces
-  const postX = xOuter - 0.10;
-  for (const pz of [zMinCan + 0.14, zMaxCan - 0.14]) {
-    const bPlate = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.03, 0.18), mats.oldSteel);
-    bPlate.position.set(postX, apronY + 0.015, pz);
-    canopy.add(bPlate);
-
-    const postH = yEave - apronY;
-    const post = new THREE.Mesh(new THREE.BoxGeometry(0.075, postH, 0.075), mats.galvSteel);
-    post.position.set(postX, apronY + postH * 0.5, pz);
-    post.castShadow = true;
-    canopy.add(post);
-
-    // Diagonal knee brace from post (y=1.92) up to outer rafter/eave beam (y=2.34)
-    const braceStart = new THREE.Vector3(postX, 1.92, pz);
-    const braceDirZ = pz < zMidCan ? 0.42 : -0.42;
-    const braceEnd = new THREE.Vector3(postX, yEave - 0.02, pz + braceDirZ);
-    const bDiff = new THREE.Vector3().subVectors(braceEnd, braceStart);
-    const brace = new THREE.Mesh(new THREE.BoxGeometry(0.045, bDiff.length(), 0.045), mats.oldSteel);
-    brace.position.addVectors(braceStart, braceEnd).multiplyScalar(0.5);
-    brace.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), bDiff.normalize());
-    brace.castShadow = true;
-    canopy.add(brace);
-  }
-
-  // Outer eave header beam resting flush atop the two steel posts
-  const eaveBeam = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.11, lenZCan), mats.oldSteel);
-  eaveBeam.position.set(postX, yEave + 0.01, zMidCan);
-  eaveBeam.castShadow = true;
-  canopy.add(eaveBeam);
-
-  // 4 sloped transverse steel rafters spanning wall ledger → outer eave
-  const slopeRise = yWallLedger - yEave;
-  const slopeAngle = Math.atan2(slopeRise, projX);
-  const rafterLen = Math.hypot(projX - 0.04, slopeRise);
-  for (let ri = 0; ri < 4; ri++) {
-    const rz = THREE.MathUtils.lerp(zMinCan + 0.14, zMaxCan - 0.14, ri / 3);
-    const rafter = new THREE.Mesh(new THREE.BoxGeometry(rafterLen, 0.07, 0.055), mats.oldSteel);
-    rafter.position.set(xWall + 0.04 + (projX - 0.08) * 0.5, (yWallLedger + yEave) * 0.5, rz);
-    rafter.rotation.z = -slopeAngle;
-    rafter.castShadow = true;
-    canopy.add(rafter);
-  }
-
-  // Sloped corrugated galvanized steel roof sheet + dark fascia trim
-  const roofW = (projX + 0.18) / Math.cos(slopeAngle);
-  const roofMat = mats.roofMetal.clone();
-  roofMat.side = THREE.DoubleSide;
-  const roofSheet = new THREE.Mesh(new THREE.BoxGeometry(roofW, 0.06, lenZCan + 0.16), roofMat);
-  roofSheet.position.set(xWall + (projX + 0.08) * 0.5, (yWallLedger + yEave) * 0.5 + 0.065, zMidCan);
-  roofSheet.rotation.z = -slopeAngle;
-  roofSheet.castShadow = true;
-  roofSheet.receiveShadow = true;
-  canopy.add(roofSheet);
-
-  // Rain gutter along East eave + vertical galvanized downspout on North post
-  const gutter = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.08, lenZCan + 0.16), mats.oldSteel);
-  gutter.position.set(xOuter + 0.08, yEave - 0.02, zMidCan);
-  canopy.add(gutter);
-  const spoutH = yEave - apronY - 0.06;
-  const spout = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, spoutH, 8), mats.galvSteel);
-  spout.position.set(postX + 0.08, apronY + spoutH * 0.5, zMinCan + 0.14);
-  canopy.add(spout);
-
-  // Slim wall-edge flashing against R-WASH wall so rain stays out
-  const flash = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.08, lenZCan + 0.16), mats.oldSteel);
-  flash.position.set(xWall + 0.04, yWallLedger + 0.09, zMidCan);
-  canopy.add(flash);
-
-  // Under-canopy fluorescent strip fixture + soft glow sprite/ground pool (zero extra PointLights!)
-  const fxX = xWall + 1.05;
-  const fxZ = -6.70;
-  const fxHousing = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.06, 1.55), mats.oldSteel);
-  fxHousing.position.set(fxX, 2.47, fxZ);
-  canopy.add(fxHousing);
-  const fxTube = new THREE.Mesh(
-    new THREE.BoxGeometry(0.09, 0.035, 1.44),
-    new THREE.MeshStandardMaterial({ color: 0xf6fbff, emissive: 0xe6f3ff, emissiveIntensity: 1.55, roughness: 0.18 })
-  );
-  fxTube.position.set(fxX, 2.435, fxZ);
-  canopy.add(fxTube);
-
-  const vendGlowPos = new THREE.Vector3(xWall + 1.25, 2.28, fxZ);
-  addGlowPool(canopy, mats.baked.glowHalo, vendGlowPos, apronY, 0xe8f4ff, 1.85, 4.2, 0.52, 0.08, lampGlows);
-  lampAnchors.push({ pos: vendGlowPos, color: 0xeef6ff, duskI: 6.5, dayI: 1.2, distance: 10, isVending: true });
-
-  scene.add(canopy);
-
-  const vendSpecs = [
-    { g: vendRedG, name: 'Vending_MinatoDrinks_Red', tx: xWall + 0.40, tz: -5.95, items: ['塩サイダー (¥140)', '桃里白桃 (¥150)', '朝森珈琲 (¥130)', 'コーンスープ (¥150)'], prompt: 'Buy drink (みなとドリンク)' },
-    { g: vendBlueG, name: 'Vending_Shiokaze_Blue', tx: xWall + 0.40, tz: -7.18, items: ['海風水 (¥110)', '港緑茶 (¥130)', '塩スポーツ (¥150)', 'アイスティー (¥140)'], prompt: 'Buy cold drink (潮風飲料)' },
-    { g: vendBinG, name: 'Vending_RecycleBin', tx: xWall + 0.29, tz: -8.10, items: null, prompt: null },
-  ];
-  for (const vs of vendSpecs) {
-    if (!vs.g) continue;
-    const vg = vs.g.scene;
-    vg.name = vs.name;
-    enhanceGltfMaterials(vg, vs.name, false, true);
-    vg.rotation.y = Math.PI / 2;
-    vg.position.set(vs.tx, plinthTopY, vs.tz);
-    scene.add(vg);
-    vg.updateMatrixWorld(true);
-    const vb = new THREE.Box3().setFromObject(vg);
-    vg.position.y += plinthTopY - vb.min.y;
-    if (vs.items) {
-      interactables.push({
-        id: vs.name,
-        kind: 'vending',
-        prompt: vs.prompt,
-        pos: new THREE.Vector3(xWall + 1.05, 1.15, vs.tz),
-        range: 2.8,
-        items: vs.items,
-        vendingFlash,
-      });
-    }
-  }
-  colliders.push({
-    name: 'Vending_Bank_Col',
-    box: new THREE.Box3(
-      new THREE.Vector3(xWall, apronY, -8.42),
-      new THREE.Vector3(xWall + 0.82, 2.10, -5.32)
-    ),
-  });
+  // High-craft 3D Nano Banana Vending Machines + Recycle Bin + Corrugated Lean-To Canopy Roof
+  buildVendingBankAndCanopy(scene, mats, rwashBounds, colliders, interactables, lampGlows, lampAnchors, vendingFlash);
 
   if (dokanG) {
     const dk = dokanG.scene;

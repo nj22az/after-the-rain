@@ -319,34 +319,34 @@ export async function loadNatureAndProps(scene, gltfLoader, mats, colliders, int
     tint,
   });
 
-  // Scatter 150 lush coastal pines, cedars & broadleaves across the 4 spatial zones
+  // Scatter 340 lush coastal pines, cedars & broadleaves across the 4 spatial zones (same 24 draw calls!)
   let placed = 0;
-  for (let i = 0; i < 420 && placed < 78; i++) {
-    const wx = -78 + rng() * 158;
-    const wz = 28.8 + rng() * 27.0;
+  for (let i = 0; i < 950 && placed < 155; i++) {
+    const wx = -82 + rng() * 168;
+    const wz = 29.0 + rng() * 28.0;
     if (distanceToApproachRoadU(wx, wz).dist < 6.2) continue;
     const wy = computeIslandHeightU(wx, wz);
     if (wy < 0.05) continue;
     const tp = treeProtos[Math.floor(rng() * treeProtos.length)];
-    const sc = 0.88 + rng() * 0.48;
-    const tint = new THREE.Color().setHSL(0.28 + (rng() - 0.5) * 0.04, 0.06 + rng() * 0.08, 0.86 + rng() * 0.20);
-    tp.zones[zoneOf(wx, wz)].push(makeXform(wx, wy - 0.55, wz, (rng() - 0.5) * 0.07, rng() * Math.PI * 2, (rng() - 0.5) * 0.07, sc, tint));
+    const sc = 0.88 + rng() * 0.52;
+    const tint = new THREE.Color().setHSL(0.28 + (rng() - 0.5) * 0.05, 0.08 + rng() * 0.08, 0.82 + rng() * 0.24);
+    tp.zones[zoneOf(wx, wz)].push(makeXform(wx, wy - 0.65, wz, (rng() - 0.5) * 0.07, rng() * Math.PI * 2, (rng() - 0.5) * 0.07, sc, tint));
     placed++;
   }
-  for (let i = 0; i < 780 && placed < 150; i++) {
-    const wx = -118 + rng() * 240;
-    const wz = -52 + rng() * 168;
-    const onBack = wz > 42;
-    const onHead = Math.abs(wx - 2) > 56 && wz > -48;
+  for (let i = 0; i < 1650 && placed < 340; i++) {
+    const wx = -124 + rng() * 252;
+    const wz = -54 + rng() * 172;
+    const onBack = wz > 40;
+    const onHead = Math.abs(wx - 2) > 54 && wz > -48;
     if (!onBack && !onHead) continue;
     if (distanceToApproachRoadU(wx, wz).dist < 6.2) continue;
     const wy = computeIslandHeightU(wx, wz);
-    if (wy < 1.8) continue;
+    if (wy < 1.6) continue;
     const idx = rng() < 0.68 ? Math.floor(rng() * 2) : 2;
     const tp = treeProtos[idx];
-    const sc = 0.90 + rng() * 0.54;
-    const tint = new THREE.Color().setHSL(0.29 + (rng() - 0.5) * 0.04, 0.05 + rng() * 0.08, 0.84 + rng() * 0.22);
-    tp.zones[zoneOf(wx, wz)].push(makeXform(wx, wy - 0.65, wz, (rng() - 0.5) * 0.08, rng() * Math.PI * 2, (rng() - 0.5) * 0.08, sc, tint));
+    const sc = 0.90 + rng() * 0.58;
+    const tint = new THREE.Color().setHSL(0.29 + (rng() - 0.5) * 0.05, 0.06 + rng() * 0.09, 0.80 + rng() * 0.26);
+    tp.zones[zoneOf(wx, wz)].push(makeXform(wx, wy - 0.72, wz, (rng() - 0.5) * 0.08, rng() * Math.PI * 2, (rng() - 0.5) * 0.08, sc, tint));
     placed++;
   }
 
@@ -383,14 +383,14 @@ export async function loadNatureAndProps(scene, gltfLoader, mats, colliders, int
     { p: shrubA, s: 1.35, zones: makeZoneBuckets() },
     { p: shrubB, s: 1.45, zones: makeZoneBuckets() },
   ].filter((u) => u.p);
-  for (let i = 0; i < 60; i++) {
-    const wx = -64 + rng() * 132;
-    const wz = 27.8 + rng() * 20.0;
+  for (let i = 0; i < 220; i++) {
+    const wx = -72 + rng() * 148;
+    const wz = 28.4 + rng() * 34.0;
     if (distanceToApproachRoadU(wx, wz).dist < 5.6) continue;
     const wy = computeIslandHeightU(wx, wz);
     if (wy < -0.1) continue;
     const ud = underDefs[Math.floor(rng() * underDefs.length)];
-    ud.zones[zoneOf(wx, wz)].push(makeXform(wx, wy - 0.18, wz, 0, rng() * Math.PI * 2, 0, ud.s * (0.75 + rng() * 0.7)));
+    ud.zones[zoneOf(wx, wz)].push(makeXform(wx, wy - 0.20, wz, 0, rng() * Math.PI * 2, 0, ud.s * (0.85 + rng() * 0.95)));
   }
   underDefs.forEach((ud, i) => {
     for (const [zName, list] of Object.entries(ud.zones)) {

@@ -161,6 +161,8 @@ export async function createMaterialLibrary(renderer) {
     glowHalo, contactShadow,
     barkDiff, barkNor,
     foliagePine, foliageCedar, foliageBroadleaf,
+    grassEmerald,
+    vendingRedFront, vendingBlueFront, vendingDrinkLabels, rwashSignboard,
   ] = await Promise.all([
     loadTex('./assets/textures/pbr/asphalt_diff.webp', true, 1, 1),
     loadTex('./assets/textures/pbr/asphalt_nor.webp', false, 1, 1),
@@ -204,6 +206,11 @@ export async function createMaterialLibrary(renderer) {
     loadClampTex('./assets/textures/baked/foliage_pine_branch.webp', true),
     loadClampTex('./assets/textures/baked/foliage_cedar_branch.webp', true),
     loadClampTex('./assets/textures/baked/foliage_broadleaf_branch.webp', true),
+    loadTex('./assets/textures/env/terrain_grass_emerald.webp', true, 1, 1),
+    loadClampTex('./assets/textures/realism/vending_red_front.webp', true),
+    loadClampTex('./assets/textures/realism/vending_blue_front.webp', true),
+    loadClampTex('./assets/textures/realism/vending_drink_labels.webp', true),
+    loadClampTex('./assets/textures/realism/rwash_signboard.webp', true),
   ]);
 
   const cloneRep = (tex, rx, ry) => {
@@ -225,10 +232,10 @@ export async function createMaterialLibrary(renderer) {
     map: cloneRep(asphaltDiff, 24, 2.2),
     normalMap: cloneRep(asphaltNor, 24, 2.2),
     roughnessMap: cloneRep(asphaltRough, 24, 2.2),
-    color: 0xaab0b6,
-    roughness: 0.56,
+    color: 0x90969c,
+    roughness: 0.54,
     metalness: 0.06,
-    envMapIntensity: 1.15,
+    envMapIntensity: 1.2,
   });
   applyWetAsphaltShader(asphaltWet, roadUniforms);
 
@@ -246,12 +253,18 @@ export async function createMaterialLibrary(renderer) {
 
   return {
     roadUniforms,
-    raw: { mossDiff, grassDiff, grassNor, cliffDiff, cliffNor, plasterDiff },
+    raw: { mossDiff, grassDiff, grassEmerald, grassNor, cliffDiff, cliffNor, plasterDiff },
     baked: {
       schoolArchDiff, schoolArchNor, schoolArchRough,
       glowHalo, contactShadow,
       barkDiff, barkNor,
       foliagePine, foliageCedar, foliageBroadleaf,
+    },
+    realism: {
+      vendingRedFront,
+      vendingBlueFront,
+      vendingDrinkLabels,
+      rwashSignboard,
     },
     asphaltWet,
     asphaltCurve,

@@ -69,8 +69,65 @@ export function buildTerrainAndRoads(scene, mats) {
     vertexColors: true,
     roughness: 0.94,
     metalness: 0.0,
-    color: 0xd8dfd0,
+    color: 0xe6ece0,
   });
+  // Pass 2: Multi-texture world-space Slope + Elevation + Macro-Breakup Biome Splat Shader!
+  terrainMat.customProgramCacheKey = () => 'atr-terrain-splat-r07';
+  terrainMat.onBeforeCompile = (shader) => {
+    shader.uniforms.uMossTex = { value: mats.raw.mossDiff };
+    shader.uniforms.uGrassTex = { value: mats.raw.grassEmerald || mats.raw.grassDiff };
+    shader.uniforms.uCliffTex = { value: mats.raw.cliffDiff };
+    shader.vertexShader = shader.vertexShader
+      .replace(
+        '#include <common>',
+        `#include <common>
+varying vec3 vTerWorldPos;
+varying vec3 vTerWorldNorm;`
+      )
+      .replace(
+        '#include <worldpos_vertex>',
+        `#include <worldpos_vertex>
+vTerWorldPos = (modelMatrix * vec4(transformed, 1.0)).xyz;
+vTerWorldNorm = normalize(mat3(modelMatrix) * objectNormal);`
+      );
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        '#include <common>',
+        `#include <common>
+uniform sampler2D uMossTex;
+uniform sampler2D uGrassTex;
+uniform sampler2D uCliffTex;
+varying vec3 vTerWorldPos;
+varying vec3 vTerWorldNorm;`
+      )
+      .replace(
+        '#include <map_fragment>',
+        `#include <map_fragment>
+vec2 _tuv1 = vTerWorldPos.xz * 0.085;
+vec2 _tuv2 = vTerWorldPos.xz * 0.021 + vec2(0.37, -0.53);
+vec2 _cuv = vTerWorldPos.xz * 0.068 + vec2(0.11, 0.29);
+vec3 _tMoss = texture2D(uMossTex, _tuv1).rgb;
+vec3 _tGrass = texture2D(uGrassTex, _tuv1 * 1.15).rgb;
+vec3 _tMacro = texture2D(uMossTex, _tuv2).rgb;
+vec3 _tCliff = texture2D(uCliffTex, _cuv).rgb;
+
+float _slope = 1.0 - clamp(vTerWorldNorm.y, 0.0, 1.0);
+float _rockMask = smoothstep(0.28, 0.48, _slope);
+float _grassPatch = smoothstep(0.24, 0.64, _tMacro.g * 1.45 + sin(vTerWorldPos.x * 0.05) * 0.16);
+float _shoreMask = 1.0 - smoothstep(-0.3, 1.3, vTerWorldPos.y);
+float _inTown = smoothstep(-58.0, -52.0, vTerWorldPos.x) * (1.0 - smoothstep(54.0, 60.0, vTerWorldPos.x))
+              * smoothstep(-32.0, -27.0, vTerWorldPos.z) * (1.0 - smoothstep(6.0, 10.0, vTerWorldPos.z));
+
+vec3 _forestCol = mix(_tMoss * vec3(1.12, 1.32, 0.96), _tGrass * vec3(1.18, 1.42, 0.98), _grassPatch);
+_forestCol *= mix(0.84, 1.34, _tMacro.g);
+vec3 _rockCol = _tCliff * vec3(1.06, 1.04, 0.98);
+vec3 _shoreCol = _tCliff * vec3(0.46, 0.48, 0.45);
+vec3 _splat = mix(_forestCol, _rockCol, _rockMask);
+_splat = mix(_splat, _shoreCol, _shoreMask * 0.85);
+diffuseColor.rgb = mix(_splat, diffuseColor.rgb, _inTown * 0.92);`
+      );
+  };
+  terrainMat.needsUpdate = true;
   const terrainMesh = new THREE.Mesh(geom, terrainMat);
   terrainMesh.name = 'Coastal_Island_Terrain';
   terrainMesh.receiveShadow = true;
@@ -303,6 +360,100 @@ export function buildTerrainAndRoads(scene, mats) {
       group.add(em);
     }
   }
+
+  // ── Pass 2: Iconic Japanese Precast Concrete Hillside Retaining Wall (擁壁) along uZ = 27.8 ──
+  const retWall = new THREE.Group();
+  retWall.name = 'Hillside_Retaining_Wall';
+  const rwLen = 104;
+  const rwH = 2.65;
+  const rwZ = 27.8;
+  // Slightly battered (10° tilt back) board-formed concrete wall
+  const wallBody = new THREE.Mesh(new THREE.BoxGeometry(rwLen, rwH, 0.48), mats.concreteWall);
+  wallBody.position.copy(u2t(0.0, 0.08 + rwH * 0.47, rwZ));
+  wallBody.rotation.x = THREE.MathUtils.degToRad(9);
+  wallBody.castShadow = true;
+  wallBody.receiveShadow = true;
+  retWall.add(wallBody);
+  // Overhanging dark concrete coping cap
+  const rwCap = new THREE.Mesh(new THREE.BoxGeometry(rwLen + 0.4, 0.16, 0.68), mats.concreteDark);
+  rwCap.position.copy(u2t(0.0, 0.08 + rwH * 0.96, rwZ + 0.20));
+  retWall.add(rwCap);
+  // Concrete stormwater drainage gutter along base toe
+  const gutterBase = new THREE.Mesh(new THREE.BoxGeometry(rwLen, 0.06, 0.48), mats.concreteDark);
+  gutterBase.position.copy(u2t(0.0, 0.09, rwZ - 0.36));
+  gutterBase.receiveShadow = true;
+  retWall.add(gutterBase);
+  // Vertical expansion-joint buttress ribs + circular drainage weep holes (水抜き穴)
+  const holeGeo = new THREE.CylinderGeometry(0.065, 0.065, 0.14, 10);
+  holeGeo.rotateX(Math.PI / 2);
+  for (let wx = -48; wx <= 48; wx += 6.0) {
+    const rib = new THREE.Mesh(new THREE.BoxGeometry(0.24, rwH, 0.18), mats.concreteDark);
+    rib.position.copy(u2t(wx, 0.08 + rwH * 0.47, rwZ - 0.24));
+    rib.rotation.x = THREE.MathUtils.degToRad(9);
+    retWall.add(rib);
+    const hole = new THREE.Mesh(holeGeo, mats.rubberBlack);
+    hole.position.copy(u2t(wx + 3.0, 0.52, rwZ - 0.18));
+    retWall.add(hole);
+  }
+  // Slender galvanized safety fence along retaining wall crest
+  for (let fx = -48; fx <= 48; fx += 4.0) {
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.028, 0.95, 6), mats.galvSteel);
+    post.position.copy(u2t(fx, 0.08 + rwH + 0.42, rwZ + 0.38));
+    retWall.add(post);
+  }
+  for (const ry of [0.38, 0.84]) {
+    const rail = new THREE.Mesh(new THREE.BoxGeometry(rwLen - 4, 0.032, 0.032), mats.galvSteel);
+    rail.position.copy(u2t(0.0, 0.08 + rwH + ry, rwZ + 0.38));
+    retWall.add(rail);
+  }
+  // ── Pass 3: Segmented Sidewalk Curb Stones (歩道縁石) + Storm Drain Grates + Zebra Crosswalk (横断歩道) + Parking Bays ──
+  const curbGeo = new THREE.BoxGeometry(1.94, 0.14, 0.24);
+  for (let cx = -50; cx <= 52; cx += 2.0) {
+    // Drop flush across quay driveway entrance (-6.5..+0.5)
+    if (cx >= -6.5 && cx <= 0.5) continue;
+    const cm = new THREE.Mesh(curbGeo, cx % 4 === 0 ? mats.wharfConcrete : mats.concreteWall);
+    cm.position.copy(u2t(cx + 0.97, 0.04, 2.24));
+    cm.receiveShadow = true;
+    group.add(cm);
+  }
+  // Cast-iron storm drain grates (側溝グレーチング) every 12m along Main Street gutter
+  const grateMat = new THREE.MeshStandardMaterial({ color: 0x3a3e42, roughness: 0.65, metalness: 0.72 });
+  for (let gx = -44; gx <= 44; gx += 12) {
+    const gr = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.02, 0.42), grateMat);
+    gr.position.copy(u2t(gx, 0.036, 1.92));
+    group.add(gr);
+  }
+  // Weathered Japanese zebra crosswalk (横断歩道) connecting Minato Shōten to Arrival Boat Quay
+  const stripeGeo = new THREE.BoxGeometry(0.48, 0.014, 6.2);
+  for (let xi = 0; xi < 5; xi++) {
+    const sm = new THREE.Mesh(stripeGeo, mats.roadLineWhite);
+    sm.position.copy(u2t(-5.0 + xi * 0.95, 0.043, -1.8));
+    group.add(sm);
+  }
+  // Stop bars flanking crosswalk
+  for (const sx of [-6.8, 0.8]) {
+    const sb = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.014, 3.2), mats.roadLineWhite);
+    sb.position.copy(u2t(sx, 0.043, sx < 0 ? -3.4 : -0.2));
+    group.add(sb);
+  }
+  // Parking bay lines + precast wheel stops (車止め) between School & Minato Shōten
+  for (let pi = 0; pi < 3; pi++) {
+    const px = -26.5 + pi * 2.8;
+    const line = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.014, 4.8), mats.roadLineWhite);
+    line.position.copy(u2t(px, 0.088, 17.5));
+    group.add(line);
+    if (pi < 2) {
+      const stop = new THREE.Mesh(new THREE.BoxGeometry(1.75, 0.11, 0.16), mats.concreteDark);
+      stop.position.copy(u2t(px + 1.4, 0.135, 19.35));
+      stop.castShadow = true;
+      group.add(stop);
+    }
+  }
+  const endLine = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.014, 4.8), mats.roadLineWhite);
+  endLine.position.copy(u2t(-26.5 + 2 * 2.8 + 2.8, 0.088, 17.5));
+  group.add(endLine);
+
+  group.add(retWall);
 
   scene.add(group);
   return { group, oceanUniforms, terrainMesh };
