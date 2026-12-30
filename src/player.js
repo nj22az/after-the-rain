@@ -18,10 +18,10 @@ export class PlayerController {
     this.interactables = interactables;
     this.cb = callbacks;
 
-    this.pos = u2t(-3.0, 1.64, -1.6);
-    this.eyeHeight = 1.54;
-    this.yaw = uYaw(12); // Facing North-East toward Minato Shoten & R-WASH
-    this.pitch = -0.02;
+    this.pos = u2t(-12.0, 1.95, -7.2);
+    this.eyeHeight = 1.65;
+    this.yaw = Math.atan2(-(6.0 - -12.0), -(-10.5 - 7.2)); // Hero view: Minato Shoten, R-WASH, Co-op & Main Street
+    this.pitch = -0.05;
     this.radius = 0.34;
     this.keys = new Set();
     this.stepTimer = 0;
@@ -37,7 +37,7 @@ export class PlayerController {
 
     this.warps = [
       { pos: u2t(-2.95, 0.17, 9.5), yaw: uYaw(90), label: 'Minato Shōten' },
-      { pos: u2t(-3.0, 0.10, -1.6), yaw: uYaw(12), label: 'Main Street' },
+      { pos: u2t(-12.0, 0.30, -7.2), yaw: Math.atan2(-(6.0 - -12.0), -(-10.5 - 7.2)), label: 'Main Street' },
       { pos: u2t(8.0, 0.18, 5.8), yaw: uYaw(0), label: 'R-WASH Laundry' },
       { pos: u2t(25.5, 0.12, 4.2), yaw: uYaw(18), label: 'Fisheries Co-op' },
       { pos: u2t(-2.6, 0.12, -21.0), yaw: uYaw(16), label: 'Arrival Boat Quay' },
