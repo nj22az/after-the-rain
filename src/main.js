@@ -153,21 +153,77 @@ function ensureDuskAndToggle() {
   showSubtitle(nextDusk ? 'Golden Coastal Dusk' : 'After-Rain Sun-Break', 2.0);
 }
 
+const qualityParam = new URLSearchParams(window.location.search).get('quality');
+const initialQualityParam = ['high', 'mobile', 'cel'].includes(qualityParam) ? qualityParam : null;
+let userLockedQuality = Boolean(initialQualityParam);
+
+const perfWatch = {
+  warmupUntil: 0,
+  pausedUntil: 0,
+  lowFpsSec: 0,
+  emaFps: 60,
+  autoDowngrades: 0,
+  started: false,
+};
+
+const TIER_LABELS = { high: 'Q High', mobile: 'Q Fast', cel: 'Q Cel' };
+const TIER_SUBTITLES = {
+  high: 'Graphics: High (CSM + N8AO + Godrays)',
+  mobile: 'Graphics: Fast (Mobile Optimized)',
+  cel: 'Graphics: Cel-Shaded (Anime Fast Fallback)',
+};
+const TIER_CYCLE = { high: 'mobile', mobile: 'cel', cel: 'high' };
+
 const qualityBtn = document.getElementById('btn-quality');
-function setQualityTier(tier) {
+function setQualityTier(tier, { manual = false, reason = null } = {}) {
   if (!postfx) return;
-  postfx.setQualityTier(tier);
-  if (qualityBtn) qualityBtn.textContent = postfx.tier === 'high' ? 'Q High' : 'Q Fast';
-  showSubtitle(postfx.tier === 'high' ? 'Graphics: High (CSM + N8AO + Godrays)' : 'Graphics: Fast (Mobile Optimized)', 2.4);
+  const next = ['high', 'mobile', 'cel'].includes(tier) ? tier : 'high';
+  if (manual) userLockedQuality = true;
+  const dpr = next === 'cel' ? 1.0 : Math.min(window.devicePixelRatio || 1, isTouchDevice ? 1.25 : 1.5);
+  renderer.setPixelRatio(dpr);
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  atmosphere?.setShadowsEnabled(next !== 'cel');
+  postfx.setQualityTier(next);
+  postfx.setSize(window.innerWidth, window.innerHeight, renderer.getPixelRatio());
+  if (qualityBtn) qualityBtn.textContent = TIER_LABELS[next] || 'Q High';
+  showSubtitle(reason || TIER_SUBTITLES[next] || '', reason ? 4.2 : 2.4);
+}
+function stepPerfWatchdog(rawDt, nowMs) {
+  if (!postfx || !loadDone || document.hidden || userLockedQuality || postfx.tier === 'cel') return;
+  if (!perfWatch.started) {
+    perfWatch.started = true;
+    perfWatch.warmupUntil = nowMs + 4000;
+    return;
+  }
+  if (nowMs < Math.max(perfWatch.warmupUntil, perfWatch.pausedUntil)) return;
+  if (rawDt <= 0) return;
+  const instFps = THREE.MathUtils.clamp(1 / rawDt, 1, 120);
+  perfWatch.emaFps = perfWatch.emaFps * 0.92 + instFps * 0.08;
+  if (perfWatch.emaFps < 24) {
+    perfWatch.lowFpsSec += rawDt;
+  } else {
+    perfWatch.lowFpsSec = Math.max(0, perfWatch.lowFpsSec - rawDt * 1.5);
+  }
+  if (perfWatch.lowFpsSec >= 3.5) {
+    perfWatch.lowFpsSec = 0;
+    perfWatch.emaFps = 60;
+    perfWatch.pausedUntil = nowMs + 4000;
+    perfWatch.autoDowngrades++;
+    if (postfx.tier === 'high') {
+      setQualityTier('mobile', { manual: false, reason: 'Low FPS — switched to Fast mode (Q to change)' });
+    } else if (postfx.tier === 'mobile') {
+      setQualityTier('cel', { manual: false, reason: 'Low FPS — switched to Cel-Shaded mode for smooth performance (Q to change)' });
+    }
+  }
 }
 qualityBtn?.addEventListener('click', () => {
   if (!postfx) return;
-  setQualityTier(postfx.tier === 'high' ? 'mobile' : 'high');
+  setQualityTier(TIER_CYCLE[postfx.tier] || 'high', { manual: true });
 });
 window.addEventListener('keydown', (e) => {
   if (e.key === 'q' || e.key === 'Q') {
     if (document.activeElement?.tagName === 'INPUT' || !postfx) return;
-    setQualityTier(postfx.tier === 'high' ? 'mobile' : 'high');
+    setQualityTier(TIER_CYCLE[postfx.tier] || 'high', { manual: true });
   }
 });
 
@@ -401,8 +457,14 @@ async function boot() {
   );
   atmosphere.patchSceneMaterialsForCSM(scene);
 
-  postfx = new CinemaPostFX(renderer, scene, camera, atmosphere.godraysLight, isTouchDevice);
-  if (qualityBtn) qualityBtn.textContent = postfx.tier === 'high' ? 'Q High' : 'Q Fast';
+  postfx = new CinemaPostFX(renderer, scene, camera, atmosphere.godraysLight, isTouchDevice, initialQualityParam);
+  if (initialQualityParam === 'cel') {
+    renderer.setPixelRatio(1.0);
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    atmosphere.setShadowsEnabled(false);
+    postfx.setSize(window.innerWidth, window.innerHeight, 1.0);
+  }
+  if (qualityBtn) qualityBtn.textContent = TIER_LABELS[postfx.tier] || 'Q High';
 
   player = new PlayerController(camera, canvas, colliders, interactables, {
     onUserInteract: () => audio.ensure(),
@@ -452,8 +514,10 @@ async function boot() {
   const clock = new THREE.Clock();
   const animate = () => {
     requestAnimationFrame(animate);
-    const dt = Math.min(clock.getDelta(), 0.05);
+    const rawDt = clock.getDelta();
+    const dt = Math.min(rawDt, 0.05);
     const elapsed = clock.elapsedTime;
+    stepPerfWatchdog(Math.min(rawDt, 0.25), performance.now());
     player.update(dt, elapsed);
     school?.update(dt, player.pos);
     const insideSchool = Boolean(school?.wasInside);
@@ -571,7 +635,34 @@ window.__ATR_DEBUG = {
     postfx?.render(scene, camera);
   },
   getQuality: () => postfx?.tier ?? null,
-  setQuality: (t) => { setQualityTier(t); postfx?.render(scene, camera); },
+  setQuality: (t) => { setQualityTier(t, { manual: true }); postfx?.render(scene, camera); },
+  getWatchdogState: () => ({
+    tier: postfx?.tier ?? null,
+    emaFps: +perfWatch.emaFps.toFixed(1),
+    lowFpsSec: +perfWatch.lowFpsSec.toFixed(2),
+    autoDowngrades: perfWatch.autoDowngrades,
+    userLockedQuality,
+    shadowsEnabled: atmosphere?.shadowsEnabled ?? null,
+  }),
+  simulateSlowFrames: (fps = 16, seconds = 4.0) => {
+    userLockedQuality = false;
+    perfWatch.started = true;
+    perfWatch.warmupUntil = 0;
+    perfWatch.pausedUntil = 0;
+    const stepDt = 1 / Math.max(1, fps);
+    const steps = Math.ceil(seconds / stepDt);
+    const fakeNow = performance.now() + 10000;
+    for (let i = 0; i < steps; i++) {
+      stepPerfWatchdog(stepDt, fakeNow + i * stepDt * 1000);
+    }
+    return {
+      tier: postfx?.tier ?? null,
+      emaFps: +perfWatch.emaFps.toFixed(1),
+      lowFpsSec: +perfWatch.lowFpsSec.toFixed(2),
+      autoDowngrades: perfWatch.autoDowngrades,
+      shadowsEnabled: atmosphere?.shadowsEnabled ?? null,
+    };
+  },
   getLoadTimings: () => ({ ...loadTimings, hasDuskEnv: Boolean(atmosphere?.envMaps?.dusk), hasOvercastEnv: Boolean(atmosphere?.envMaps?.overcast) }),
   setDusk: (v) => {
     const val = Boolean(v);

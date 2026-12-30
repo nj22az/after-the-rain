@@ -210,6 +210,7 @@ export class AtmosphereSystem {
     this.godraysLight = this.csm.lights[this.csm.lights.length - 1];
     this.sun = this.csm.lights[0];
     this.sunPos = initSunPos.clone();
+    this.shadowsEnabled = true;
 
     this.hemi = new THREE.HemisphereLight(0x9ec4e8, 0x333b35, 0.90);
     scene.add(this.hemi);
@@ -330,11 +331,11 @@ export class AtmosphereSystem {
       this.csm.lightDirection.copy(this.sunPos).negate().normalize();
       for (const l of this.csm.lights) {
         l.color.setHex(0xff9f58);
-        l.intensity = 1.85;
+        l.intensity = this.shadowsEnabled ? 1.85 : 1.70;
       }
       this.hemi.color.setHex(0x6379b2);
       this.hemi.groundColor.setHex(0x2a2422);
-      this.hemi.intensity = 0.88;
+      this.hemi.intensity = this.shadowsEnabled ? 0.88 : 0.95;
       this.fog.color.setHex(0x333754);
       this.renderer.toneMappingExposure = 1.0;
 
@@ -358,11 +359,11 @@ export class AtmosphereSystem {
       this.csm.lightDirection.copy(this.sunPos).negate().normalize();
       for (const l of this.csm.lights) {
         l.color.setHex(0xffe6be);
-        l.intensity = 2.75;
+        l.intensity = this.shadowsEnabled ? 2.75 : 2.35;
       }
       this.hemi.color.setHex(0x9ec4e8);
       this.hemi.groundColor.setHex(0x333b35);
-      this.hemi.intensity = 0.90;
+      this.hemi.intensity = this.shadowsEnabled ? 0.90 : 1.05;
       this.fog.color.setHex(0x9cb4c8);
       this.renderer.toneMappingExposure = 1.0;
 
@@ -502,6 +503,20 @@ export class AtmosphereSystem {
     });
   }
 
+  setShadowsEnabled(enabled) {
+    const next = Boolean(enabled);
+    if (this.shadowsEnabled === next) return;
+    this.shadowsEnabled = next;
+    this.renderer.shadowMap.enabled = next;
+    this.renderer.shadowMap.autoUpdate = next;
+    if (this.csm) {
+      for (const l of this.csm.lights) {
+        l.castShadow = next;
+      }
+    }
+    this.applyMood(this.isDusk);
+  }
+
   onResize() {
     this.csm?.updateFrustums();
   }
@@ -513,9 +528,9 @@ export class AtmosphereSystem {
     if (this.roadUniforms) this.roadUniforms.uTime.value = this.time;
     if (this.windUniforms) this.windUniforms.uTime.value = this.time;
 
-    // Keep procedural sky dome centered on camera XZ & update CSM cascades
+    // Keep procedural sky dome centered on camera XZ & update CSM cascades (skipped in fast cel mode!)
     this.skyDome.position.set(cameraPos.x, 0, cameraPos.z);
-    this.csm?.update();
+    if (this.shadowsEnabled) this.csm?.update();
 
     // Update fixed 4-light pool with zero allocations/recompiles
     this.updateLightPool(cameraPos, lightCtx);
