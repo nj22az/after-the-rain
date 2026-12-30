@@ -361,51 +361,52 @@ diffuseColor.rgb = mix(_splat, diffuseColor.rgb, _inTown * 0.92);`
     }
   }
 
-  // ── Pass 2: Iconic Japanese Precast Concrete Hillside Retaining Wall (擁壁) along uZ = 27.8 ──
+  // ── Pass 2: Iconic Japanese Precast Concrete Hillside Retaining Wall (擁壁), split cleanly for Shrine Stairs (uX=23.5..27.5)! ──
   const retWall = new THREE.Group();
   retWall.name = 'Hillside_Retaining_Wall';
-  const rwLen = 104;
   const rwH = 2.65;
   const rwZ = 27.8;
-  // Slightly battered (10° tilt back) board-formed concrete wall
-  const wallBody = new THREE.Mesh(new THREE.BoxGeometry(rwLen, rwH, 0.48), mats.concreteWall);
-  wallBody.position.copy(u2t(0.0, 0.08 + rwH * 0.47, rwZ));
-  wallBody.rotation.x = THREE.MathUtils.degToRad(9);
-  wallBody.castShadow = true;
-  wallBody.receiveShadow = true;
-  retWall.add(wallBody);
-  // Overhanging dark concrete coping cap
-  const rwCap = new THREE.Mesh(new THREE.BoxGeometry(rwLen + 0.4, 0.16, 0.68), mats.concreteDark);
-  rwCap.position.copy(u2t(0.0, 0.08 + rwH * 0.96, rwZ + 0.20));
-  retWall.add(rwCap);
-  // Concrete stormwater drainage gutter along base toe
-  const gutterBase = new THREE.Mesh(new THREE.BoxGeometry(rwLen, 0.06, 0.48), mats.concreteDark);
-  gutterBase.position.copy(u2t(0.0, 0.09, rwZ - 0.36));
-  gutterBase.receiveShadow = true;
-  retWall.add(gutterBase);
-  // Vertical expansion-joint buttress ribs + circular drainage weep holes (水抜き穴)
   const holeGeo = new THREE.CylinderGeometry(0.065, 0.065, 0.14, 10);
   holeGeo.rotateX(Math.PI / 2);
-  for (let wx = -48; wx <= 48; wx += 6.0) {
-    const rib = new THREE.Mesh(new THREE.BoxGeometry(0.24, rwH, 0.18), mats.concreteDark);
-    rib.position.copy(u2t(wx, 0.08 + rwH * 0.47, rwZ - 0.24));
-    rib.rotation.x = THREE.MathUtils.degToRad(9);
-    retWall.add(rib);
-    const hole = new THREE.Mesh(holeGeo, mats.rubberBlack);
-    hole.position.copy(u2t(wx + 3.0, 0.52, rwZ - 0.18));
-    retWall.add(hole);
-  }
-  // Slender galvanized safety fence along retaining wall crest
-  for (let fx = -48; fx <= 48; fx += 4.0) {
-    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.028, 0.95, 6), mats.galvSteel);
-    post.position.copy(u2t(fx, 0.08 + rwH + 0.42, rwZ + 0.38));
-    retWall.add(post);
-  }
-  for (const ry of [0.38, 0.84]) {
-    const rail = new THREE.Mesh(new THREE.BoxGeometry(rwLen - 4, 0.032, 0.032), mats.galvSteel);
-    rail.position.copy(u2t(0.0, 0.08 + rwH + ry, rwZ + 0.38));
-    retWall.add(rail);
-  }
+
+  const addRetSeg = (xStart, xEnd) => {
+    const segLen = xEnd - xStart;
+    const midX = (xStart + xEnd) * 0.5;
+    const wallBody = new THREE.Mesh(new THREE.BoxGeometry(segLen, rwH, 0.48), mats.concreteWall);
+    wallBody.position.copy(u2t(midX, 0.08 + rwH * 0.47, rwZ));
+    wallBody.rotation.x = THREE.MathUtils.degToRad(9);
+    wallBody.castShadow = true;
+    wallBody.receiveShadow = true;
+    retWall.add(wallBody);
+    const rwCap = new THREE.Mesh(new THREE.BoxGeometry(segLen + 0.2, 0.16, 0.68), mats.concreteDark);
+    rwCap.position.copy(u2t(midX, 0.08 + rwH * 0.96, rwZ + 0.20));
+    retWall.add(rwCap);
+    const gutterBase = new THREE.Mesh(new THREE.BoxGeometry(segLen, 0.06, 0.48), mats.concreteDark);
+    gutterBase.position.copy(u2t(midX, 0.09, rwZ - 0.36));
+    gutterBase.receiveShadow = true;
+    retWall.add(gutterBase);
+    for (let wx = xStart + 3; wx <= xEnd - 2; wx += 6.0) {
+      const rib = new THREE.Mesh(new THREE.BoxGeometry(0.24, rwH, 0.18), mats.concreteDark);
+      rib.position.copy(u2t(wx, 0.08 + rwH * 0.47, rwZ - 0.24));
+      rib.rotation.x = THREE.MathUtils.degToRad(9);
+      retWall.add(rib);
+      const hole = new THREE.Mesh(holeGeo, mats.rubberBlack);
+      hole.position.copy(u2t(wx + 2.5, 0.52, rwZ - 0.18));
+      retWall.add(hole);
+    }
+    for (let fx = xStart + 1.5; fx <= xEnd - 0.5; fx += 4.0) {
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.028, 0.95, 6), mats.galvSteel);
+      post.position.copy(u2t(fx, 0.08 + rwH + 0.42, rwZ + 0.38));
+      retWall.add(post);
+    }
+    for (const ry of [0.38, 0.84]) {
+      const rail = new THREE.Mesh(new THREE.BoxGeometry(Math.max(1, segLen - 1.5), 0.032, 0.032), mats.galvSteel);
+      rail.position.copy(u2t(midX, 0.08 + rwH + ry, rwZ + 0.38));
+      retWall.add(rail);
+    }
+  };
+  addRetSeg(-52, 23.4);
+  addRetSeg(27.6, 52);
   // ── Pass 3: Segmented Sidewalk Curb Stones (歩道縁石) + Storm Drain Grates + Zebra Crosswalk (横断歩道) + Parking Bays ──
   const curbGeo = new THREE.BoxGeometry(1.94, 0.14, 0.24);
   for (let cx = -50; cx <= 52; cx += 2.0) {

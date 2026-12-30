@@ -315,52 +315,54 @@ export class AtmosphereSystem {
     this.scene.background = new THREE.Color(dusk ? 0x1e2538 : 0xa3b4c2);
 
     if (dusk) {
-      this.sun.color.setHex(0xffab62);
-      this.sun.intensity = 1.65;
-      this.sun.position.copy(u2t(-58, 17, -36));
-      this.hemi.color.setHex(0x6e82b4);
-      this.hemi.groundColor.setHex(0x3a3228);
-      this.hemi.intensity = 0.96;
-      this.fog.color.setHex(0x46455d);
-      this.renderer.toneMappingExposure = 1.04;
+      this.sun.color.setHex(0xff9f58);
+      this.sun.intensity = 1.85;
+      this.sun.position.copy(u2t(-64, 15, -36));
+      this.hemi.color.setHex(0x6379b2);
+      this.hemi.groundColor.setHex(0x2a2422);
+      this.hemi.intensity = 0.88;
+      this.fog.color.setHex(0x333754);
+      this.renderer.toneMappingExposure = 1.0;
 
-      this.skyUniforms.uZenithColor.value.setHex(0x162448);
-      this.skyUniforms.uHorizonColor.value.setHex(0x564c6c);
-      this.skyUniforms.uSunColor.value.setHex(0xffb278);
-      this.skyUniforms.uGroundColor.value.setHex(0x111a2a);
-      this.skyUniforms.uCloudColor.value.setHex(0xb98a88);
-      this.skyUniforms.uCloudShadowColor.value.setHex(0x262944);
+      this.skyUniforms.uZenithColor.value.setHex(0x0d1936);
+      this.skyUniforms.uHorizonColor.value.setHex(0x744d62);
+      this.skyUniforms.uSunColor.value.setHex(0xffa45e);
+      this.skyUniforms.uGroundColor.value.setHex(0x0d1524);
+      this.skyUniforms.uCloudColor.value.setHex(0xc88878);
+      this.skyUniforms.uCloudShadowColor.value.setHex(0x1f223d);
+      this.skyUniforms.uCloudCover.value = this.isRaining ? 0.78 : 0.50;
       this.skyUniforms.uDuskMix.value = 1.0;
 
-      this.oceanUniforms.uSunColor.value.setHex(0xffb278);
-      this.oceanUniforms.uSkyColor.value.setHex(0x4d4d6d);
-      this.oceanUniforms.uDeepColor.value.setHex(0x071528);
-      this.oceanUniforms.uShallowColor.value.setHex(0x163846);
-      this.oceanUniforms.uFogColor.value.setHex(0x3f3e58);
-      this.fog.color.setHex(0x3f3e58);
+      this.oceanUniforms.uSunColor.value.setHex(0xffab62);
+      this.oceanUniforms.uSkyColor.value.setHex(0x524c6f);
+      this.oceanUniforms.uDeepColor.value.setHex(0x061224);
+      this.oceanUniforms.uShallowColor.value.setHex(0x143648);
+      this.oceanUniforms.uFogColor.value.setHex(0x333754);
     } else {
-      this.sun.color.setHex(0xfff4e0);
-      this.sun.intensity = 2.05;
-      this.sun.position.copy(u2t(-28, 38, -32));
-      this.hemi.color.setHex(0xc8daea);
-      this.hemi.groundColor.setHex(0x4a4d42);
-      this.hemi.intensity = 0.94;
-      this.fog.color.setHex(0xaab8c4);
-      this.renderer.toneMappingExposure = 1.02;
+      // Dramatic "After the Rain Sun-Break": low ~19° raking golden sunlight breaking through storm clouds!
+      this.sun.color.setHex(0xffe6be);
+      this.sun.intensity = 2.75;
+      this.sun.position.copy(u2t(-64, 23, -38));
+      this.hemi.color.setHex(0x9ec4e8);
+      this.hemi.groundColor.setHex(0x333b35);
+      this.hemi.intensity = 0.90;
+      this.fog.color.setHex(0x9cb4c8);
+      this.renderer.toneMappingExposure = 1.0;
 
-      this.skyUniforms.uZenithColor.value.setHex(0x3a628a);
-      this.skyUniforms.uHorizonColor.value.setHex(0xb3c2ce);
-      this.skyUniforms.uSunColor.value.setHex(0xfff2d8);
-      this.skyUniforms.uGroundColor.value.setHex(0x364956);
-      this.skyUniforms.uCloudColor.value.setHex(0xedf2f6);
-      this.skyUniforms.uCloudShadowColor.value.setHex(0x6b7c8e);
+      this.skyUniforms.uZenithColor.value.setHex(0x225288);
+      this.skyUniforms.uHorizonColor.value.setHex(0xc9d8e2);
+      this.skyUniforms.uSunColor.value.setHex(0xffe9bf);
+      this.skyUniforms.uGroundColor.value.setHex(0x283e4e);
+      this.skyUniforms.uCloudColor.value.setHex(0xf6f8fb);
+      this.skyUniforms.uCloudShadowColor.value.setHex(0x586b82);
+      this.skyUniforms.uCloudCover.value = this.isRaining ? 0.80 : 0.56;
       this.skyUniforms.uDuskMix.value = 0.0;
 
-      this.oceanUniforms.uSunColor.value.setHex(0xfff4e0);
-      this.oceanUniforms.uSkyColor.value.setHex(0x98aab8);
-      this.oceanUniforms.uDeepColor.value.setHex(0x092434);
-      this.oceanUniforms.uShallowColor.value.setHex(0x1b5c62);
-      this.oceanUniforms.uFogColor.value.setHex(0xaab8c4);
+      this.oceanUniforms.uSunColor.value.setHex(0xffe8be);
+      this.oceanUniforms.uSkyColor.value.setHex(0x88adc4);
+      this.oceanUniforms.uDeepColor.value.setHex(0x072336);
+      this.oceanUniforms.uShallowColor.value.setHex(0x17626a);
+      this.oceanUniforms.uFogColor.value.setHex(0x9cb4c8);
     }
 
     const sDir = this.sun.position.clone().normalize();

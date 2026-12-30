@@ -94,8 +94,8 @@ diffuseColor.rgb *= mix(1.0, 0.62, _atrPuddle);`
       .replace(
         '#include <roughnessmap_fragment>',
         `#include <roughnessmap_fragment>
-float _atrWetRough = mix(roughnessFactor, min(roughnessFactor, 0.34), _atrDamp * 0.65 + uRain * 0.45);
-roughnessFactor = mix(_atrWetRough, 0.06, _atrPuddle);`
+float _atrWetRough = mix(roughnessFactor, min(roughnessFactor, 0.30), _atrDamp * 0.72 + uRain * 0.45);
+roughnessFactor = mix(_atrWetRough, 0.04, _atrPuddle);`
       )
       .replace(
         '#include <normal_fragment_maps>',
@@ -163,6 +163,7 @@ export async function createMaterialLibrary(renderer) {
     foliagePine, foliageCedar, foliageBroadleaf,
     grassEmerald,
     vendingRedFront, vendingBlueFront, vendingDrinkLabels, rwashSignboard,
+    retroSignCider, retroSignCoffee, hydrangeaBloom,
   ] = await Promise.all([
     loadTex('./assets/textures/pbr/asphalt_diff.webp', true, 1, 1),
     loadTex('./assets/textures/pbr/asphalt_nor.webp', false, 1, 1),
@@ -211,6 +212,9 @@ export async function createMaterialLibrary(renderer) {
     loadClampTex('./assets/textures/realism/vending_blue_front.webp', true),
     loadClampTex('./assets/textures/realism/vending_drink_labels.webp', true),
     loadClampTex('./assets/textures/realism/rwash_signboard.webp', true),
+    loadClampTex('./assets/textures/realism/retro_sign_cider.webp', true),
+    loadClampTex('./assets/textures/realism/retro_sign_coffee.webp', true),
+    loadTex('./assets/textures/realism/hydrangea_bloom.webp', true, 1, 1),
   ]);
 
   const cloneRep = (tex, rx, ry) => {
@@ -232,10 +236,10 @@ export async function createMaterialLibrary(renderer) {
     map: cloneRep(asphaltDiff, 24, 2.2),
     normalMap: cloneRep(asphaltNor, 24, 2.2),
     roughnessMap: cloneRep(asphaltRough, 24, 2.2),
-    color: 0x90969c,
-    roughness: 0.54,
-    metalness: 0.06,
-    envMapIntensity: 1.2,
+    color: 0x7c838b,
+    roughness: 0.48,
+    metalness: 0.08,
+    envMapIntensity: 1.75,
   });
   applyWetAsphaltShader(asphaltWet, roadUniforms);
 
@@ -265,6 +269,9 @@ export async function createMaterialLibrary(renderer) {
       vendingBlueFront,
       vendingDrinkLabels,
       rwashSignboard,
+      retroSignCider,
+      retroSignCoffee,
+      hydrangeaBloom,
     },
     asphaltWet,
     asphaltCurve,

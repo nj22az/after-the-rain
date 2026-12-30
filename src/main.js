@@ -8,8 +8,10 @@ import { buildHarbourInfrastructure, loadHarbourProps, loadChisum, MinatoShotenS
 import { loadNatureAndProps } from './world-nature.js';
 import { MarineElectricalSchool, SCHOOL_WORLD_POS } from './world-school.js';
 import { buildJapaneseStreetCraft } from './world-street-props.js';
+import { buildCoastalJapaneseLife, dressMinatoShotenExterior } from './world-japanese-life.js';
 import { loadRutaActor, loadThuanGltf, placeThuanActor } from './actors.js';
 import { AtmosphereSystem } from './atmosphere.js';
+import { CinemaPostFX } from './postfx.js';
 import { PlayerController } from './player.js';
 
 const canvas = document.getElementById('game-canvas');
@@ -100,11 +102,13 @@ renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(56, window.innerWidth / window.innerHeight, 0.08, 650);
+const postfx = new CinemaPostFX(renderer, isTouchDevice);
 
 window.addEventListener('resize', () => {
   camera.aspect = window.innerWidth / window.innerHeight;
   camera.updateProjectionMatrix();
   renderer.setSize(window.innerWidth, window.innerHeight);
+  postfx.setSize(window.innerWidth, window.innerHeight, renderer.getPixelRatio());
 });
 
 const colliders = [];
@@ -142,9 +146,10 @@ function ensureDuskAndToggle() {
   if (!atmosphere) return;
   const nextDusk = !atmosphere.isDusk;
   atmosphere.applyMood(nextDusk);
+  postfx.setMood(nextDusk, atmosphere.isRaining);
   school?.setDusk(nextDusk);
   syncAudioMood();
-  showSubtitle(nextDusk ? 'Golden Coastal Dusk' : 'Overcast After-Rain', 2.0);
+  showSubtitle(nextDusk ? 'Golden Coastal Dusk' : 'After-Rain Sun-Break', 2.0);
 }
 
 const OCCLUDED_TOWN_NAMES = [
@@ -294,6 +299,7 @@ document.getElementById('btn-dusk')?.addEventListener('click', ensureDuskAndTogg
 document.getElementById('btn-rain')?.addEventListener('click', () => {
   if (!atmosphere) return;
   atmosphere.setRain(!atmosphere.isRaining);
+  postfx.setMood(atmosphere.isDusk, atmosphere.isRaining);
   syncAudioMood();
   showSubtitle(atmosphere.isRaining ? 'Coastal drizzle moving in…' : 'The rain clears.', 2.2);
 });
@@ -319,6 +325,7 @@ async function boot() {
   const { oceanUniforms } = buildTerrainAndRoads(scene, mats);
   buildHarbourInfrastructure(scene, mats, colliders, lampGlows, lampAnchors);
   buildJapaneseStreetCraft(scene, mats, colliders);
+  buildCoastalJapaneseLife(scene, mats, colliders, lampGlows);
   school = new MarineElectricalSchool(scene, gltfLoader, mats, colliders, interactables, lampGlows, lampAnchors, {
     onStatus: setStatus,
     onSubtitle: showSubtitle,
@@ -385,6 +392,7 @@ async function boot() {
     onToggleDusk: ensureDuskAndToggle,
     onToggleRain: () => {
       atmosphere.setRain(!atmosphere.isRaining);
+      postfx.setMood(atmosphere.isDusk, atmosphere.isRaining);
       syncAudioMood();
       showSubtitle(atmosphere.isRaining ? 'Coastal drizzle moving in…' : 'The rain clears.', 2.2);
     },
@@ -433,7 +441,7 @@ async function boot() {
     for (const a of actors) {
       a.update(dt, player.pos, atmosphere.isRaining, (sfx, vol) => audio.playOne(sfx, vol));
     }
-    renderer.render(scene, camera);
+    postfx.render(scene, camera);
     if (loadTimings.firstFrameMs === null) {
       loadTimings.firstFrameMs = Math.round(performance.now());
     }
@@ -451,6 +459,7 @@ async function boot() {
   });
 
   const shopExteriorPromise = shop.loadExterior().then((s) => {
+    dressMinatoShotenExterior(s, mats, lampGlows);
     if (player && s.doorCenter) {
       player.shopDoorCenter.copy(s.doorCenter);
       player.warps[0].pos.set(s.doorCenter.x - 0.35, s.floorY + 0.05, s.doorCenter.z - 2.15);
@@ -521,15 +530,16 @@ window.__ATR_DEBUG = {
     player.setPose(p, yaw, pitch);
     school?.update(0.016, player.pos);
     atmosphere?.updateLightPool(player.pos, { insideSchool: school?.wasInside, schoolPos: SCHOOL_WORLD_POS, shopDoor: shop?.doorCenter, shopNeko: shop?.nekoCenter, rwashCenter, vendingFlash });
-    renderer.render(scene, camera);
+    postfx.render(scene, camera);
   },
   getLoadTimings: () => ({ ...loadTimings, hasDuskEnv: Boolean(atmosphere?.envMaps?.dusk), hasOvercastEnv: Boolean(atmosphere?.envMaps?.overcast) }),
   setDusk: (v) => {
     const val = Boolean(v);
     atmosphere?.applyMood(val);
+    postfx.setMood(val, atmosphere?.isRaining ?? false);
     school?.setDusk(val);
     if (player) atmosphere?.update(0.016, player.pos, boatObj, buoyObj, { insideSchool: school?.wasInside, schoolPos: SCHOOL_WORLD_POS, shopDoor: shop?.doorCenter, shopNeko: shop?.nekoCenter, rwashCenter, vendingFlash });
-    renderer.render(scene, camera);
+    postfx.render(scene, camera);
   },
   getPerfDebug: () => {
     let pointLightsInScene = 0;
@@ -546,7 +556,7 @@ window.__ATR_DEBUG = {
       playableReady,
     };
   },
-  setRain: (v) => { atmosphere?.setRain(Boolean(v)); renderer.render(scene, camera); },
+  setRain: (v) => { atmosphere?.setRain(Boolean(v)); postfx.setMood(atmosphere?.isDusk ?? false, Boolean(v)); postfx.render(scene, camera); },
   loadSchool: () => school ? school.ensureInteriorLoaded() : Promise.resolve(false),
   loadShopInterior: () => shop ? shop.ensureInteriorLoaded(() => loadThuanGltf(gltfLoaderRef)) : Promise.resolve(false),
   getShopState: () => shop ? shop.getState() : null,

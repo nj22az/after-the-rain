@@ -263,8 +263,71 @@ export async function loadNatureAndProps(scene, gltfLoader, mats, colliders, int
   placeAbs(cliff2, 'West_Headland_Cliff2', -66, -1.4, -44, 108, 1.05);
   placeAbs(cliff1, 'East_Headland_Cliff', 86, -1.6, -20, -72, 0.74);
   placeAbs(cliff2, 'East_Headland_Cliff2', 76, -1.4, -44, -104, 1.05);
+  placeAbs(cliff1, 'Hill_Outcrop_W', -52, 6.2, 49, 22, 0.58);
+  placeAbs(cliff2, 'Hill_Outcrop_C', -14, 9.8, 60, 165, 0.78);
+  placeAbs(cliff1, 'Hill_Outcrop_E', 44, 6.8, 54, -48, 0.62);
+  placeAbs(cliff2, 'Hill_Outcrop_Shrine', 10, 4.5, 48, 18, 0.52);
   placeAbs(crocks, 'West_Shore_Rocks', -60, -2.0, -20, 18, 0.55);
   placeAbs(crocks, 'East_Shore_Rocks', 62, -2.0, -18, 196, 0.58);
+
+  // ── 28 Instanced Coastal Wave-Breaker Tetrapods (テトラポッド, 1 draw call!) ──
+  const buildTetrapodGeo = () => {
+    const dirs = [
+      new THREE.Vector3(1, 1, 1).normalize(),
+      new THREE.Vector3(-1, -1, 1).normalize(),
+      new THREE.Vector3(-1, 1, -1).normalize(),
+      new THREE.Vector3(1, -1, -1).normalize(),
+    ];
+    const parts = [];
+    const up = new THREE.Vector3(0, 1, 0);
+    for (const d of dirs) {
+      const leg = new THREE.CylinderGeometry(0.24, 0.42, 1.45, 7);
+      leg.translate(0, 0.72, 0);
+      const q = new THREE.Quaternion().setFromUnitVectors(up, d);
+      leg.applyMatrix4(new THREE.Matrix4().makeRotationFromQuaternion(q));
+      parts.push(leg);
+    }
+    const core = new THREE.SphereGeometry(0.46, 8, 6);
+    parts.push(core);
+    let vc = 0, ic = 0;
+    for (const p of parts) { vc += p.attributes.position.count; ic += p.index ? p.index.count : p.attributes.position.count; }
+    const pos = new Float32Array(vc * 3), nrm = new Float32Array(vc * 3), uv = new Float32Array(vc * 2), idx = new Uint32Array(ic);
+    let vo = 0, io = 0;
+    for (const p of parts) {
+      pos.set(p.attributes.position.array, vo * 3);
+      nrm.set(p.attributes.normal.array, vo * 3);
+      if (p.attributes.uv) uv.set(p.attributes.uv.array, vo * 2);
+      if (p.index) { for (let i = 0; i < p.index.count; i++) idx[io + i] = p.index.array[i] + vo; io += p.index.count; }
+      else { for (let i = 0; i < p.attributes.position.count; i++) idx[io + i] = i + vo; io += p.attributes.position.count; }
+      vo += p.attributes.position.count;
+      p.dispose();
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    g.setAttribute('normal', new THREE.BufferAttribute(nrm, 3));
+    g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+    g.setIndex(new THREE.BufferAttribute(idx, 1));
+    return g;
+  };
+  const tetraGeo = buildTetrapodGeo();
+  const tRng = mulberry32(7331);
+  const tetraIM = new THREE.InstancedMesh(tetraGeo, mats.seawall, 28);
+  tetraIM.name = 'Coastal_Tetrapods';
+  tetraIM.receiveShadow = true;
+  const td = new THREE.Object3D();
+  for (let i = 0; i < 28; i++) {
+    const west = i < 14;
+    const tx = west ? -55 + tRng() * 17 : 44 + tRng() * 16;
+    const tz = -9.6 - tRng() * 3.8;
+    const ty = SEA_LEVEL_Y + 0.12 + tRng() * 0.45;
+    td.position.copy(u2t(tx, ty, tz));
+    td.rotation.set(tRng() * Math.PI, tRng() * Math.PI * 2, tRng() * Math.PI);
+    td.scale.setScalar(0.88 + tRng() * 0.42);
+    td.updateMatrix();
+    tetraIM.setMatrixAt(i, td.matrix);
+  }
+  tetraIM.instanceMatrix.needsUpdate = true;
+  root.add(tetraIM);
 
   // Corner & Empty Lot ferns/shrubs/stones
   placeGrounded(shrubA, 'CornerShrub_ShopW', -8.4, 0.08, 4.6, 24, 0.85);
