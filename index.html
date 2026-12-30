@@ -260,45 +260,44 @@
         }
       }
 
-      async function fetchChunkVerified(url, expectedBytes, baseLoaded, totalBytes, blobParts) {
+      async function downloadOneChunkVerified(url, expectedBytes, baseLoaded, totalBytes) {
         const totalMB = (totalBytes / (1024 * 1024)).toFixed(1);
         for (let attempt = 0; attempt < 2; attempt++) {
           const fetchOpts = attempt === 0 ? {} : { cache: "reload" };
           const resp = await fetch(url, fetchOpts);
           if (!resp.ok) throw new Error(`HTTP ${resp.status} loading ${url}`);
 
-          const startIdx = blobParts.length;
+          const slices = [];
           let chunkBytes = 0;
           if (resp.body && resp.body.getReader) {
             const reader = resp.body.getReader();
             while (true) {
               const { done, value } = await reader.read();
               if (done) break;
-              blobParts.push(value);
+              slices.push(value);
               chunkBytes += value.byteLength;
               const mb = ((baseLoaded + chunkBytes) / (1024 * 1024)).toFixed(1);
               setProgress(0.82 * ((baseLoaded + chunkBytes) / totalBytes), `Downloading world data (${mb} / ${totalMB} MB)`);
             }
           } else {
             const buf = new Uint8Array(await resp.arrayBuffer());
-            blobParts.push(buf);
+            slices.push(buf);
             chunkBytes = buf.byteLength;
             const mb = ((baseLoaded + chunkBytes) / (1024 * 1024)).toFixed(1);
             setProgress(0.82 * ((baseLoaded + chunkBytes) / totalBytes), `Downloading world data (${mb} / ${totalMB} MB)`);
           }
 
           if (!expectedBytes || chunkBytes === expectedBytes) {
-            return chunkBytes;
+            return { slices, bytes: chunkBytes };
           }
 
-          // Stale cached/proxy chunk mismatch — drop pushed slices and reload fresh!
-          blobParts.length = startIdx;
+          slices.length = 0;
           if (attempt === 1) {
             throw new Error(`Chunk size mismatch for ${url}: got ${chunkBytes} bytes, expected ${expectedBytes} bytes.`);
           }
-          setProgress(0.82 * (baseLoaded / totalBytes), "Detected stale cached chunk — reloading fresh\u2026");
+          setProgress(0.82 * (baseLoaded / totalBytes), "Detected stale cached chunk \u2014 reloading fresh\u2026");
         }
-        return 0;
+        throw new Error(`Failed to fetch chunk: ${url}`);
       }
 
       async function fetchChunkedDataUrl(baseDir) {
@@ -307,23 +306,70 @@
         const manifest = await mResp.json();
         const ver = encodeURIComponent(manifest.version || String(manifest.totalBytes));
         const total = manifest.totalBytes;
+
+        // Native C++ zlib streaming gunzip bypasses Unity's JS pako Web Worker
+        // (fixes Safari Worker OOM -> TypeError: undefined is not an object 't.subarray')!
+        if (typeof DecompressionStream === "function" && typeof ReadableStream === "function") {
+          let loadedTotal = 0;
+          const compressedStream = new ReadableStream({
+            async start(controller) {
+              try {
+                for (let i = 0; i < manifest.chunks.length; i++) {
+                  const ch = manifest.chunks[i];
+                  const url = `${baseDir}/${ch.name}?v=${ver}`;
+                  const res = await downloadOneChunkVerified(url, ch.bytes, loadedTotal, total);
+                  loadedTotal += res.bytes;
+                  for (let j = 0; j < res.slices.length; j++) {
+                    controller.enqueue(res.slices[j]);
+                  }
+                  res.slices.length = 0; // Free current chunk slices right after enqueue!
+                }
+                if (loadedTotal !== total) {
+                  throw new Error(`Assembled data size mismatch: got ${loadedTotal} bytes, expected ${total} bytes.`);
+                }
+                setProgress(0.83, "Finishing native decompression\u2026");
+                controller.close();
+              } catch (err) {
+                controller.error(err);
+              }
+            }
+          });
+
+          const decompressedStream = compressedStream.pipeThrough(new DecompressionStream("gzip"));
+          const blob = await new Response(decompressedStream).blob();
+
+          // Verify uncompressed header literally matches UnityWebData1.0\0 so loader skips pako worker
+          const hdrBuf = await blob.slice(0, 16).arrayBuffer();
+          const hdr = new TextDecoder("utf-8").decode(hdrBuf);
+          if (hdr !== "UnityWebData1.0\0") {
+            throw new Error(`Unexpected decompressed data header: ${JSON.stringify(hdr)}`);
+          }
+
+          setProgress(0.84, "Starting WebGL runtime\u2026");
+          dataBlobUrl = URL.createObjectURL(blob);
+          return { dataUrl: dataBlobUrl, ver };
+        }
+
+        // Fallback for legacy browsers without DecompressionStream
         const blobParts = [];
         let loadedTotal = 0;
-
         for (let i = 0; i < manifest.chunks.length; i++) {
           const ch = manifest.chunks[i];
           const url = `${baseDir}/${ch.name}?v=${ver}`;
-          loadedTotal += await fetchChunkVerified(url, ch.bytes, loadedTotal, total, blobParts);
+          const res = await downloadOneChunkVerified(url, ch.bytes, loadedTotal, total);
+          loadedTotal += res.bytes;
+          for (let j = 0; j < res.slices.length; j++) {
+            blobParts.push(res.slices[j]);
+          }
+          res.slices.length = 0;
         }
-
         if (loadedTotal !== total) {
           blobParts.length = 0;
           throw new Error(`Assembled data size mismatch: got ${loadedTotal} bytes, expected ${total} bytes.`);
         }
-
         setProgress(0.84, "Assembling WebGL asset package\u2026");
         const blob = new Blob(blobParts, { type: manifest.mimeType || "application/octet-stream" });
-        blobParts.length = 0; // Free streamed Uint8Array references immediately to cut peak RAM!
+        blobParts.length = 0;
         dataBlobUrl = URL.createObjectURL(blob);
         return { dataUrl: dataBlobUrl, ver };
       }
@@ -349,6 +395,7 @@
               frameworkUrl: `${buildUrl}/webgl-build.framework.js.unityweb?v=${ver}`,
               codeUrl: `${buildUrl}/webgl-build.wasm.unityweb?v=${ver}`,
               streamingAssetsUrl: "StreamingAssets",
+              cacheControl: (url) => (url && url.startsWith("blob:")) ? "no-store" : "must-revalidate",
               companyName: "Johansson Animation Studios",
               productName: "After the Rain",
               productVersion: "0.1.0-pass13b",
