@@ -495,9 +495,28 @@ export function enhanceGltfMaterials(root, label = '', castShadow = false, recei
       }
 
       if (isActor) {
-        if (mn.includes('skin') || mn.includes('face') || mn.includes('arm') || mn.includes('leg') || mn.includes('body')) {
-          m.roughness = 0.78;
+        if ((mn.includes('skin') || mn.includes('face') || mn.includes('arm') || mn.includes('leg') || mn.includes('body'))
+            && !mn.includes('socket') && !mn.includes('teeth') && !mn.includes('lash') && !mn.includes('mouth') && !mn.includes('tongue')) {
+          m.roughness = 0.58;
           m.metalness = 0.0;
+          if (m.envMapIntensity !== undefined) m.envMapIntensity = 0.85;
+          if (!m.userData?.__skinSssPatched) {
+            m.userData = m.userData || {};
+            m.userData.__skinSssPatched = true;
+            const prevCompile = m.onBeforeCompile;
+            m.customProgramCacheKey = () => 'atr-actor-skin-sss-r10';
+            m.onBeforeCompile = (shader, renderer) => {
+              if (prevCompile) prevCompile(shader, renderer);
+              shader.fragmentShader = shader.fragmentShader.replace(
+                '#include <emissivemap_fragment>',
+                `#include <emissivemap_fragment>
+vec3 _atrSssV = normalize(vViewPosition);
+float _atrSssNdotV = clamp(dot(normalize(normal), _atrSssV), 0.0, 1.0);
+float _atrSssRim = pow(1.0 - _atrSssNdotV, 2.8);
+totalEmissiveRadiance += diffuseColor.rgb * vec3(0.08, 0.028, 0.018) * (0.18 + 0.82 * _atrSssRim);`
+              );
+            };
+          }
         } else if (mn.includes('jumper') || mn.includes('roll neck') || mn.includes('pleated') || mn.includes('dress') || mn.includes('collar') || mn.includes('sash') || mn.includes('bow')) {
           m.roughness = 0.90;
           m.metalness = 0.0;
@@ -505,9 +524,24 @@ export function enhanceGltfMaterials(root, label = '', castShadow = false, recei
         } else if (mn.includes('boot')) {
           m.roughness = 0.42;
           m.metalness = 0.08;
-        } else if (mn.includes('eye') || mn.includes('cornea')) {
-          m.roughness = 0.08;
+        } else if ((mn.includes('eye') || mn.includes('cornea')) && !mn.includes('socket')) {
+          m.roughness = 0.04;
+          m.metalness = 0.04;
+          if (m.envMapIntensity !== undefined) m.envMapIntensity = 1.85;
+          if (m.isMeshPhysicalMaterial) {
+            m.clearcoat = 1.0;
+            m.clearcoatRoughness = 0.03;
+          }
+        } else if (mn.includes('teeth')) {
+          m.roughness = 0.25;
           m.metalness = 0.0;
+        } else if (mn.includes('mouth') || mn.includes('tongue')) {
+          m.roughness = 0.35;
+          m.metalness = 0.0;
+        } else if (mn.includes('lash')) {
+          m.roughness = 0.72;
+          m.alphaTest = 0.25;
+          m.side = THREE.DoubleSide;
         }
         m.needsUpdate = true;
       }

@@ -267,9 +267,29 @@ function showSubtitle(text, seconds = 3.2) {
   subTimeout = setTimeout(() => subEl.classList.remove('show'), seconds * 1000);
 }
 
+let voiceEnabled = false;
+function speakWithBrowserTTS(text) {
+  if (!voiceEnabled || typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+  try {
+    window.speechSynthesis.cancel();
+    const clean = String(text || '').replace(/^[^:]{1,20}:\s*/, '').replace(/["“”]/g, '').trim();
+    if (!clean) return;
+    const u = new SpeechSynthesisUtterance(clean);
+    u.lang = 'en-GB';
+    u.rate = 0.98;
+    u.pitch = activeDialogueActor?.name === 'Thuan' ? 1.12 : 1.02;
+    window.speechSynthesis.speak(u);
+  } catch (_) {}
+}
+function stopBrowserTTS() {
+  try { window.speechSynthesis?.cancel(); } catch (_) {}
+}
+
 function closeDialogue() {
   dlgEl.classList.remove('open');
+  stopBrowserTTS();
   if (activeDialogueActor) {
+    activeDialogueActor.stopSpeaking();
     activeDialogueActor.setTalking(false);
     activeDialogueActor = null;
   }
@@ -298,7 +318,10 @@ function openDialogue(it) {
     activeDialogueActor.setTalking(true);
     if (player) player.frozen = true;
     dlgSpeaker.textContent = it.speaker;
-    dlgText.textContent = it.dialogueLines[0];
+    const firstLine = it.dialogueLines[0];
+    dlgText.textContent = firstLine;
+    activeDialogueActor.speak(firstLine, atmosphere?.isRaining ? 'rain' : 'warm');
+    speakWithBrowserTTS(firstLine);
     dlgActions.innerHTML = '';
     const mkBtn = (label, onClick) => {
       const b = document.createElement('button');
@@ -310,11 +333,24 @@ function openDialogue(it) {
     dlgActions.appendChild(mkBtn(it.choice1Prompt, () => {
       audio.playOne('dialogue_blip', 0.2);
       dlgText.textContent = it.choice1Reply;
+      activeDialogueActor?.speak(it.choice1Reply, 'curious');
+      speakWithBrowserTTS(it.choice1Reply);
     }));
     dlgActions.appendChild(mkBtn(it.choice2Prompt, () => {
       audio.playOne('dialogue_blip', 0.2);
       dlgText.textContent = it.choice2Reply;
+      activeDialogueActor?.speak(it.choice2Reply, 'warm');
+      speakWithBrowserTTS(it.choice2Reply);
     }));
+    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+      const vBtn = mkBtn(voiceEnabled ? 'Voice: On' : 'Voice: Off', () => {
+        voiceEnabled = !voiceEnabled;
+        vBtn.textContent = voiceEnabled ? 'Voice: On' : 'Voice: Off';
+        if (voiceEnabled) speakWithBrowserTTS(dlgText.textContent);
+        else stopBrowserTTS();
+      });
+      dlgActions.appendChild(vBtn);
+    }
     dlgActions.appendChild(mkBtn('Close (Esc)', closeDialogue));
     dlgEl.classList.add('open');
   }
@@ -738,7 +774,27 @@ window.__ATR_DEBUG = {
     hasPlaits: a.hasPlaits,
     clips: Object.keys(a.actions),
     facing: [Math.sin(a.root.rotation.y), Math.cos(a.root.rotation.y)],
+    life: a.life ? a.life.getDebugState() : null,
   })),
+  triggerActorSpeech: (name, text, mood = 'warm') => {
+    const a = actors.find((x) => x.name.toLowerCase() === String(name).toLowerCase());
+    if (!a) return false;
+    a.setTalking(true);
+    a.speak(text, mood);
+    return true;
+  },
+  setActorMood: (name, mood = null) => {
+    const a = actors.find((x) => x.name.toLowerCase() === String(name).toLowerCase());
+    if (!a) return false;
+    a.life?.setMood(mood);
+    return true;
+  },
+  stepActorFrames: (count = 10, dt = 0.03) => {
+    for (let i = 0; i < count; i++) {
+      for (const a of actors) a.update(dt, player?.pos, atmosphere?.isRaining ?? false, null);
+    }
+    postfx?.render(scene, camera);
+  },
   getShopInfo: () => {
     const sh = scene.getObjectByName('Minato_Shoten_Hero');
     const rw = scene.getObjectByName('R_WASH_CoinLaundry');

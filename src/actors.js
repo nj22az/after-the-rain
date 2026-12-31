@@ -1,6 +1,7 @@
 import * as THREE from '../vendor/three.module.js';
 import { u2t } from './coords.js';
 import { enhanceGltfMaterials } from './materials.js';
+import { ActorLifeRig } from './actor-life.js';
 
 /**
  * Three.js port of LivingActorController.cs for Thuan r08 (Sue) and Ruta (Maggie):
@@ -53,19 +54,14 @@ export class LivingActor {
       this.root.rotation.y = Math.atan2(dx, dz);
     }
 
-    // Find skeleton bones (head, neck, 10 plait bones) & ARKit blink morph targets
-    this.neckBone = null;
-    this.headBone = null;
+    // Find plait bones (Thuan Pass 13B!) & attach full 52-ARKit living facial/body rig
     this.plaitL = [];
     this.plaitR = [];
     this.plaitLRest = [];
     this.plaitRRest = [];
-    this.blinkTargets = [];
 
     this.root.traverse((o) => {
       const low = (o.name || '').toLowerCase();
-      if (!this.neckBone && low === 'neck') this.neckBone = o;
-      if (!this.headBone && low === 'head') this.headBone = o;
       const m = /^plait([1-5])\.?(l|r)$/.exec(low);
       if (m) {
         const idx = parseInt(m[1], 10) - 1;
@@ -77,15 +73,9 @@ export class LivingActor {
           this.plaitRRest[idx] = o.quaternion.clone();
         }
       }
-      if (o.isMesh && o.morphTargetDictionary && o.morphTargetInfluences) {
-        for (const [k, idx] of Object.entries(o.morphTargetDictionary)) {
-          const kl = k.toLowerCase();
-          if (kl.includes('eyeblinkleft') || kl.includes('eyeblinkright') || kl === 'blink') {
-            this.blinkTargets.push({ mesh: o, idx });
-          }
-        }
-      }
     });
+
+    this.life = new ActorLifeRig(name, this.root);
 
     // Plait spring-pendulum physics state (Thuan Pass 13B!)
     this.hasPlaits = this.plaitL.filter(Boolean).length > 0 && this.plaitR.filter(Boolean).length > 0;
@@ -146,8 +136,18 @@ export class LivingActor {
     if (talking) {
       this.setAnimState('talk', 0.22);
     } else {
+      this.life?.stopSpeaking();
+      this.life?.setMood(null);
       this.setAnimState(this.moving ? 'walk' : 'idle', 0.25);
     }
+  }
+
+  speak(text, mood = 'warm') {
+    this.life?.speak(text, mood);
+  }
+
+  stopSpeaking() {
+    this.life?.stopSpeaking();
   }
 
   greetAtCounter() {
@@ -254,44 +254,19 @@ export class LivingActor {
     // Step animation mixer
     this.mixer.update(dt);
 
-    // Polite close-range head/neck gaze (NO eerie staring across town!)
-    if (this.headBone && playerPos) {
+    // Full 52-ARKit living face, eye saccades, breathing, gaze & speech lip-sync
+    if (this.life) {
       this.root.getWorldPosition(this.tmpPos);
-      const dPlayer = this.tmpPos.distanceTo(playerPos);
-      let targetYaw = 0;
-      let targetPitch = 0;
-      if (dPlayer < (this.opts.lookRange || 2.8) || this.isTalking) {
-        const dx = playerPos.x - this.root.position.x;
-        const dz = playerPos.z - this.root.position.z;
-        const dy = playerPos.y - (this.root.position.y + 1.52);
-        const relYaw = wrapAngle(Math.atan2(dx, dz) - this.root.rotation.y);
-        targetYaw = THREE.MathUtils.clamp(relYaw, -0.62, 0.62);
-        targetPitch = THREE.MathUtils.clamp(-Math.atan2(dy, Math.max(0.4, Math.hypot(dx, dz))), -0.25, 0.25);
-      }
-      this.curHeadYaw = THREE.MathUtils.lerp(this.curHeadYaw, targetYaw, Math.min(1, dt * 4.2));
-      this.curHeadPitch = THREE.MathUtils.lerp(this.curHeadPitch, targetPitch, Math.min(1, dt * 4.2));
-      if (Math.abs(this.curHeadYaw) > 0.002 || Math.abs(this.curHeadPitch) > 0.002) {
-        this.tmpQ.setFromEuler(this.tmpE.set(this.curHeadPitch * 0.65, this.curHeadYaw * 0.65, 0, 'YXZ'));
-        this.headBone.quaternion.multiply(this.tmpQ);
-      }
-    }
-
-    // ARKit eye blinking
-    if (this.blinkTargets.length > 0) {
-      this.nextBlink -= dt;
-      if (this.nextBlink <= 0) {
-        this.blinkTimer = 0.145;
-        this.nextBlink = 2.6 + Math.random() * 2.8;
-      }
-      let w = 0;
-      if (this.blinkTimer > 0) {
-        this.blinkTimer -= dt;
-        const p = 1 - Math.max(0, this.blinkTimer) / 0.145;
-        w = Math.sin(p * Math.PI);
-      }
-      for (const bt of this.blinkTargets) {
-        bt.mesh.morphTargetInfluences[bt.idx] = w;
-      }
+      this.life.update(dt, {
+        playerPos,
+        rootPos: this.tmpPos,
+        rootYaw: this.root.rotation.y,
+        isTalking: this.isTalking,
+        isMoving: this.moving,
+        isRaining,
+        lookRange: this.opts.lookRange || 2.8,
+        stationName: st?.name || '',
+      });
     }
 
     // Thuan's 10-bone damped spring-pendulum braid physics (Pass 13B!)
