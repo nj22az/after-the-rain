@@ -164,6 +164,7 @@ export class AtmosphereSystem {
     this.lampAnchors = lampAnchors || [];
     this.isDusk = false;
     this.isRaining = false;
+    this.indoorShop = false;
     this.time = 12.0;
 
     // ── Instant Procedural GPU IBL (0 KB downloaded!) ──
@@ -320,22 +321,52 @@ export class AtmosphereSystem {
     this.applyMood(false);
   }
 
+  applyIndoorLightingBalance() {
+    if (this.indoorShop) {
+      // Attenuate outdoor sun & IBL indoors so sunlight never blasts through the roof or blows out Thuan/walls!
+      const sunI = this.isDusk ? 0.18 : (this.shadowsEnabled ? 0.42 : 0.14);
+      for (const l of this.csm.lights) {
+        l.intensity = sunI;
+      }
+      this.scene.environmentIntensity = this.isDusk ? 0.42 : 0.52;
+      this.hemi.color.setHex(this.isDusk ? 0x7786ab : 0xede5d6);
+      this.hemi.groundColor.setHex(0x463e32);
+      this.hemi.intensity = this.isDusk ? 0.50 : 0.68;
+    } else if (this.isDusk) {
+      for (const l of this.csm.lights) {
+        l.intensity = this.shadowsEnabled ? 1.85 : 1.70;
+      }
+      this.scene.environmentIntensity = 0.92;
+      this.hemi.color.setHex(0x6379b2);
+      this.hemi.groundColor.setHex(0x2a2422);
+      this.hemi.intensity = this.shadowsEnabled ? 0.88 : 0.95;
+    } else {
+      for (const l of this.csm.lights) {
+        l.intensity = this.shadowsEnabled ? 2.75 : 2.35;
+      }
+      this.scene.environmentIntensity = 0.98;
+      this.hemi.color.setHex(0x9ec4e8);
+      this.hemi.groundColor.setHex(0x333b35);
+      this.hemi.intensity = this.shadowsEnabled ? 0.90 : 1.05;
+    }
+  }
+
+  setIndoorShop(inside) {
+    const next = Boolean(inside);
+    if (this.indoorShop === next) return;
+    this.indoorShop = next;
+    this.applyIndoorLightingBalance();
+  }
+
   applyMood(dusk) {
     this.isDusk = dusk;
     this.scene.environment = dusk ? this.envMaps.dusk : this.envMaps.overcast;
-    this.scene.environmentIntensity = dusk ? 0.92 : 0.98;
     this.scene.background = new THREE.Color(dusk ? 0x1e2538 : 0xa3b4c2);
 
     if (dusk) {
       this.sunPos.copy(u2t(-64, 15, -36));
       this.csm.lightDirection.copy(this.sunPos).negate().normalize();
-      for (const l of this.csm.lights) {
-        l.color.setHex(0xff9f58);
-        l.intensity = this.shadowsEnabled ? 1.85 : 1.70;
-      }
-      this.hemi.color.setHex(0x6379b2);
-      this.hemi.groundColor.setHex(0x2a2422);
-      this.hemi.intensity = this.shadowsEnabled ? 0.88 : 0.95;
+      for (const l of this.csm.lights) l.color.setHex(0xff9f58);
       this.fog.color.setHex(0x333754);
       this.renderer.toneMappingExposure = 1.0;
 
@@ -357,13 +388,7 @@ export class AtmosphereSystem {
       // Dramatic "After the Rain Sun-Break": low ~19° raking golden sunlight breaking through storm clouds!
       this.sunPos.copy(u2t(-64, 23, -38));
       this.csm.lightDirection.copy(this.sunPos).negate().normalize();
-      for (const l of this.csm.lights) {
-        l.color.setHex(0xffe6be);
-        l.intensity = this.shadowsEnabled ? 2.75 : 2.35;
-      }
-      this.hemi.color.setHex(0x9ec4e8);
-      this.hemi.groundColor.setHex(0x333b35);
-      this.hemi.intensity = this.shadowsEnabled ? 0.90 : 1.05;
+      for (const l of this.csm.lights) l.color.setHex(0xffe6be);
       this.fog.color.setHex(0x9cb4c8);
       this.renderer.toneMappingExposure = 1.0;
 
@@ -382,6 +407,8 @@ export class AtmosphereSystem {
       this.oceanUniforms.uShallowColor.value.setHex(0x17626a);
       this.oceanUniforms.uFogColor.value.setHex(0x9cb4c8);
     }
+
+    this.applyIndoorLightingBalance();
 
     const sDir = this.sunPos.clone().normalize();
     this.oceanUniforms.uSunDir.value.copy(sDir);
@@ -437,15 +464,15 @@ export class AtmosphereSystem {
       return;
     }
 
-    // Zone 2: Inside or right at Minato Shōten doorway
+    // Zone 2: Inside or right at Minato Shōten doorway (balanced warm-east vs cool-west fill, zero ceiling hotspot!)
     if (ctx.shopDoor) {
       const sd = ctx.shopDoor;
       if (Math.hypot(playerPos.x - sd.x, playerPos.z - sd.z) < 13.5 && playerPos.z <= sd.z + 2.4) {
         const nk = ctx.shopNeko || sd;
-        setLight(0, { x: sd.x, y: 2.55, z: sd.z + 1.4 }, 0xffe0b2, dusk ? 13.0 : 6.0, 13.0);
-        setLight(1, { x: sd.x, y: 2.85, z: sd.z - 2.2 }, 0xfff2dc, 12.5, 13.0);
-        setLight(2, { x: nk.x - 1.2, y: 2.65, z: nk.z + 0.2 }, 0xfff0d4, 12.0, 12.0);
-        setLight(3, { x: sd.x + 0.6, y: 2.85, z: sd.z - 6.2 }, 0xfff0d8, 11.0, 13.0);
+        setLight(0, { x: sd.x, y: 2.25, z: sd.z + 0.9 }, 0xeef4fa, dusk ? 2.6 : 4.8, 12.0);
+        setLight(1, { x: sd.x, y: 2.32, z: sd.z - 2.6 }, 0xffe4be, 10.6, 13.5);
+        setLight(2, { x: nk.x - 1.35, y: 2.32, z: nk.z - 0.5 }, 0xffe8c8, 8.8, 11.5);
+        setLight(3, { x: sd.x - 1.2, y: 2.35, z: sd.z - 5.8 }, 0xe0f0ff, 9.2, 15.5);
         return;
       }
     }

@@ -351,7 +351,7 @@ function openDialogue(it) {
       });
       dlgActions.appendChild(vBtn);
     }
-    dlgActions.appendChild(mkBtn('Close (Esc)', closeDialogue));
+    dlgActions.appendChild(mkBtn(isTouchDevice ? 'Close' : 'Close (Esc)', closeDialogue));
     dlgEl.classList.add('open');
   }
 }
@@ -477,7 +477,7 @@ async function boot() {
       if (loadPill && loadDone && !school?.loadingPromise) loadPill.classList.add('done');
       else if (loadPill && loadDone) loadPill.classList.add('done');
     },
-  });
+  }, renderer);
 
   // Procedural Sky Dome, instant GPU IBL, Cascaded Shadow Maps (three-csm) & FIXED 4-light pool
   atmosphere = new AtmosphereSystem(
@@ -559,15 +559,17 @@ async function boot() {
     const insideSchool = Boolean(school?.wasInside);
     const insideShop = Boolean(shop?.doorCenter && Math.hypot(player.pos.x - shop.doorCenter.x, player.pos.z - shop.doorCenter.z) < 11.5 && player.pos.z <= shop.doorCenter.z + 0.3);
     postfx?.setIndoorState(insideSchool, insideShop);
+    atmosphere.setIndoorShop(insideShop);
     atmosphere.update(dt, player.pos, boatObj, buoyObj, {
       insideSchool,
+      insideShop,
       schoolPos: SCHOOL_WORLD_POS,
       shopDoor: shop?.doorCenter,
       shopNeko: shop?.nekoCenter,
       rwashCenter,
       vendingFlash,
     });
-    shop?.update(player.pos, () => loadThuanGltf(gltfLoader), loadDone);
+    shop?.update(player.pos, () => loadThuanGltf(gltfLoader), loadDone, dt);
     for (const a of actors) {
       a.update(dt, player.pos, atmosphere.isRaining, (sfx, vol) => audio.playOne(sfx, vol));
     }
@@ -667,7 +669,8 @@ window.__ATR_DEBUG = {
     const insideSchool = Boolean(school?.wasInside);
     const insideShop = Boolean(shop?.doorCenter && Math.hypot(player.pos.x - shop.doorCenter.x, player.pos.z - shop.doorCenter.z) < 11.5 && player.pos.z <= shop.doorCenter.z + 0.3);
     postfx?.setIndoorState(insideSchool, insideShop);
-    atmosphere?.update(0.016, player.pos, boatObj, buoyObj, { insideSchool, schoolPos: SCHOOL_WORLD_POS, shopDoor: shop?.doorCenter, shopNeko: shop?.nekoCenter, rwashCenter, vendingFlash });
+    atmosphere?.setIndoorShop(insideShop);
+    atmosphere?.update(0.016, player.pos, boatObj, buoyObj, { insideSchool, insideShop, schoolPos: SCHOOL_WORLD_POS, shopDoor: shop?.doorCenter, shopNeko: shop?.nekoCenter, rwashCenter, vendingFlash });
     postfx?.render(scene, camera);
   },
   getQuality: () => postfx?.tier ?? null,

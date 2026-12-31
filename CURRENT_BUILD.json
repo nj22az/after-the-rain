@@ -1,10 +1,26 @@
 {
   "name": "After the Rain — Coastal Island",
   "engine": "Three.js r179 (WebGL 2, progressive GLB + Meshopt + WebP + HDRI IBL)",
-  "sourceRevision": "ThreeJS-Coastal-Island-R05-FastCore-NoWarehouses (Shop, Laundry, School & Empty Lot; fast tiered boot)",
-  "builtAt": "2026-12-30T18:40:00+01:00",
+  "sourceRevision": "R11b-Shop-Realism (Minato Shōten 4-pass realism + polish, realistic Q Cel, 408 meniscus bottles)",
+  "builtAt": "2026-12-31T20:09:00+01:00",
+  "approvedBy": "Nils Johansson (\"Word\", 2026-12-31T20:07:45+01:00)",
+  "candidatePath": "/Volumes/Development/Projects/AfterTheRain/Work/R11-Shop-Realism/app/",
+  "runRecord": "/Volumes/Development/Projects/AfterTheRain/Work/R11-Shop-Realism/R11_RUN_RECORD.md",
+  "newAssetsBytes": 571225,
   "startupTransferMB": 24.86,
-  "totalPayloadMB": 85.0,
+  "totalPayloadMB": 85.57,
+  "audits": {
+    "technical": "PASS WITH MINOR NOTES (0 page/console/HTTP errors, 4 point lights, 408 bottles, 152,443 PET tris stripped, Shop High 59.9 / Cel 60.2, Street High 38.5 / Cel 60.1, Chrome 390x844 touch 59.9 FPS)",
+    "beforeAfterVisual": "PASS WITH MINOR NOTES (11 matched pairs verified vs R10)",
+    "interactionMobile": "PASS WITH MINOR NOTES (16/16 checks passed, Chrome 390x844 touch emulation; physical iPhone/iOS Safari NOT tested)"
+  },
+  "lockedGlbs": {
+    "shop_interior.glb": { "bytes": 13929492, "sha256": "5b1e2f920805e31ea8457bf9651d170d2a1d48cd04533075e0ffd489d8438bfb" },
+    "shop_exterior.glb": { "bytes": 3224940, "sha256": "59b7de88205afbbf240f08ef91c7eadbef704aea29e094c9ed3dccd56722fc6c" },
+    "marine_electrical_school_v4_1.glb": { "bytes": 17352560, "sha256": "4ffa80b36d6c5c7d4a76620307b33328ba9993f5e2e897c40590810aae19ee8c" },
+    "thuan.glb": { "bytes": 5085104, "sha256": "921af849c11e06c0762042badf090bbd80953273f64a3eba3ed04580f4dc253c" },
+    "ruta.glb": { "bytes": 5280208, "sha256": "3e6ad8cabc23a5d3296551d82e9495b07da319243777eaa89822c8be3105c278" }
+  },
   "schoolAsset": {
     "file": "assets/models/marine_electrical_school_v4_1.glb",
     "bytes": 17352560,
@@ -17,6 +33,9 @@
     "relocatedEmptyLot": { "x": [37.6, 51.0], "uZ": [4.2, 17.0] },
     "note": "Environment only — de-energised classroom scenery, zero private teaching material, zero avatar replacements."
   },
+  "archivedR10LivingActorsTag": "v14-threejs-r10-living-actors",
+  "archivedR10LivingActorsCommit": "421f383",
+  "archivedR10MetadataDir": "/Volumes/Development/Projects/AfterTheRain/Revisions/R10-Living-Actors/",
   "archivedR04bFastBootBranch": "archive/threejs-r04b-fastboot",
   "archivedR04bFastBootTag": "v6-threejs-r04b-fastboot",
   "archivedR04bFastBootCommit": "2d24181",
@@ -32,5 +51,6 @@
   "archivedUnityWebGLTag": "v2-unity-webgl-pass14",
   "archivedThreeJsBranch": "archive/threejs-demo",
   "archivedThreeJsTag": "v1-threejs-demo-retired",
-  "liveUrl": "https://nj22az.github.io/after-the-rain/?fresh=20261230r05"
+  "liveUrl": "https://nj22az.github.io/after-the-rain/?fresh=20261231r11b",
+  "liveUrlCel": "https://nj22az.github.io/after-the-rain/?quality=cel&fresh=20261231r11b"
 }

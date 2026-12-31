@@ -7,6 +7,8 @@ import {
 } from './coords.js';
 import { enhanceGltfMaterials } from './materials.js';
 import { buildVendingBankAndCanopy } from './world-vending.js';
+import { buildShopIndividualBottles } from './shop-bottles.js';
+import { polishShopExterior, polishShopInterior, updateShopSteam } from './shop-polish.js';
 
 function makeBoxU(w, h, d, ux, uy, uz, mat, name = '', cast = true, receive = true) {
   const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
@@ -731,13 +733,19 @@ export function loadChisum(scene, gltfLoader) {
 
 // ── South-Facing Minato Shōten (Instant Exterior Shell + Lazy Stocked Interior & Thuan) ──
 export class MinatoShotenShop {
-  constructor(scene, gltfLoader, mats, lampGlows, lampAnchors, callbacks = {}) {
+  constructor(scene, gltfLoader, mats, lampGlows, lampAnchors, callbacks = {}, renderer = null) {
     this.scene = scene;
     this.gltfLoader = gltfLoader;
     this.mats = mats;
     this.lampGlows = lampGlows;
     this.lampAnchors = lampAnchors;
     this.cb = callbacks;
+    this.renderer = renderer;
+    this.individualBottleCount = 0;
+    this.bottleInfo = null;
+    this.polishInfo = null;
+    this.steamSprites = null;
+    this._steamTime = 0;
 
     this.root = new THREE.Group();
     this.root.name = 'Minato_Shoten_Hero';
@@ -842,6 +850,7 @@ export class MinatoShotenShop {
       });
 
       this.exteriorGroup.add(model);
+      await polishShopExterior(model, this.exteriorGroup, this.mats, this.renderer);
       this.root.updateMatrixWorld(true);
 
       const doorAnchor = model.getObjectByName('Shop_Door_Center');
@@ -888,13 +897,22 @@ export class MinatoShotenShop {
     this.loadingPromise = Promise.all([
       this.loadG('./assets/models/shop_interior.glb'),
       thuanLoaderFn ? thuanLoaderFn() : Promise.resolve(null),
-    ]).then(([intG, thuanG]) => {
+    ]).then(async ([intG, thuanG]) => {
       if (intG) {
         const model = intG.scene;
         enhanceGltfMaterials(model, 'shop_interior.glb', false, true);
         this.interiorGroup.add(model);
         this.interiorGroup.visible = true;
         this.root.updateMatrixWorld(true);
+
+        const [polishRes, bottleRes] = await Promise.all([
+          polishShopInterior(model, this.interiorGroup, this.renderer),
+          buildShopIndividualBottles(model, this.interiorGroup, this.renderer),
+        ]);
+        this.polishInfo = polishRes;
+        this.steamSprites = polishRes?.steamSprites || null;
+        this.bottleInfo = bottleRes;
+        this.individualBottleCount = bottleRes?.count || 0;
 
         const nekoObj = model.getObjectByName('ManekiNeko_Repaired_OrigDesign');
         if (nekoObj) {
@@ -903,10 +921,10 @@ export class MinatoShotenShop {
           this.floorY = this.nekoCenter.y - 1.035;
           this.nekoFrontDir = new THREE.Vector3(-1, 0, 0).applyQuaternion(this.root.quaternion).normalize();
         }
-        // Subtle warm interior ceiling glow sprites (actual illumination comes from the fixed 4-light pool!)
-        const ceilY = this.floorY + 2.75;
+        // Subtle warm interior ceiling glow sprites (positioned below wood ceiling to avoid glare hotspot!)
+        const ceilY = this.floorY + 2.50;
         for (const dz of [-2.2, -5.8]) {
-          addGlowPool(this.interiorGroup, this.mats.baked.glowHalo, new THREE.Vector3(this.doorCenter.x, ceilY, this.doorCenter.z + dz), this.floorY, 0xfff0d4, 1.8, 0, 0.35, 0.25, this.lampGlows);
+          addGlowPool(this.interiorGroup, this.mats.baked.glowHalo, new THREE.Vector3(this.doorCenter.x, ceilY, this.doorCenter.z + dz), this.floorY, 0xfff0d4, 1.0, 0, 0.18, 0.06, this.lampGlows);
         }
       }
       this.interiorLoaded = true;
@@ -921,13 +939,17 @@ export class MinatoShotenShop {
     return this.loadingPromise;
   }
 
-  update(playerPos, thuanLoaderFn, allowAutoLoad = true) {
+  update(playerPos, thuanLoaderFn, allowAutoLoad = true, dt = 0.016) {
     const dist = Math.hypot(playerPos.x - this.doorCenter.x, playerPos.z - this.doorCenter.z);
     if (allowAutoLoad && !this.interiorLoaded && !this.loadingPromise && dist < 18) {
       this.ensureInteriorLoaded(thuanLoaderFn);
     }
     if (this.interiorLoaded) {
       this.interiorGroup.visible = dist < 18;
+      if (this.interiorGroup.visible && this.steamSprites) {
+        this._steamTime += dt;
+        updateShopSteam(this.steamSprites, this._steamTime);
+      }
     }
   }
 
@@ -938,6 +960,14 @@ export class MinatoShotenShop {
       interiorVisible: this.interiorGroup.visible,
       doorCenter: this.doorCenter.toArray(),
       nekoCenter: this.nekoCenter.toArray(),
+      individualBottleCount: this.individualBottleCount,
+      bottleInfo: this.bottleInfo,
+      polishInfo: this.polishInfo ? {
+        steamHidden: this.polishInfo.steamHidden,
+        seafoodFlipped: this.polishInfo.seafoodFlipped,
+        senbeiUpgraded: this.polishInfo.senbeiUpgraded,
+        tissueUpgraded: this.polishInfo.tissueUpgraded,
+      } : null,
     };
   }
 }

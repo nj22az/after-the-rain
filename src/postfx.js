@@ -24,8 +24,8 @@ const CEL_VERT = /* glsl */ `
   }
 `;
 
-// Single-pass Coastal Anime Cel-Shading Shader (Studio Ghibli / Makoto Shinkai feel)
-// Zero N8AO, zero Godrays, zero Bloom, zero SMAA -> ultra-fast fallback tier!
+// Realistic *Shiokaze*-grade Coastal Anime Cel-Shading Shader
+// Preserves skin curvature, plaster grain & wood detail while delivering clean painted shadows & silhouettes.
 const CEL_FRAG = /* glsl */ `
   uniform sampler2D tColor;
   uniform sampler2D tDepth;
@@ -34,6 +34,7 @@ const CEL_FRAG = /* glsl */ `
   uniform float uFar;
   uniform float uDuskMix;
   uniform float uRainMix;
+  uniform float uIndoorMix;
   uniform vec3 uMistColor;
   varying vec2 vUv;
 
@@ -61,12 +62,12 @@ const CEL_FRAG = /* glsl */ `
     return mix(lo, hi, step(vec3(0.0031308), c));
   }
 
-  // Soft-stepped 4-band cel luminance staircase (gentle top ceiling prevents indoor skin/white blowout!)
-  float celBand(float l) {
-    float s1 = smoothstep(0.14, 0.21, l);
-    float s2 = smoothstep(0.36, 0.44, l);
-    float s3 = smoothstep(0.68, 0.78, l);
-    return mix(0.13, 0.32, s1) + (0.56 - 0.32) * s2 + (0.84 - 0.56) * s3;
+  // Soft 3-zone painterly curve (never crushes walls or faces into flat posterized bands)
+  float softAnimeRamp(float l) {
+    float s1 = smoothstep(0.08, 0.30, l);
+    float s2 = smoothstep(0.32, 0.62, l);
+    float s3 = smoothstep(0.64, 0.90, l);
+    return mix(0.10, 0.31, s1) + (0.60 - 0.31) * s2 + (0.86 - 0.60) * s3;
   }
 
   void main() {
@@ -74,60 +75,85 @@ const CEL_FRAG = /* glsl */ `
     float rawD = texture2D(tDepth, vUv).r;
     float viewZ = linearizeDepth(rawD);
 
-    // 1. Clean painted sky bypass (zero ink outlines on clouds/sky dome!)
-    vec3 col = acesFilm(raw * mix(0.95, 1.06, uDuskMix));
+    // 1. Filmic exposure + gentle indoor highlight knee (prevents chalk-white skin & packaging!)
+    float expScale = mix(mix(0.92, 1.04, uDuskMix), mix(0.82, 0.92, uDuskMix), uIndoorMix);
+    vec3 col = acesFilm(raw * expScale);
+    if (uIndoorMix > 0.01) {
+      col = mix(col, col / (1.0 + col * 0.08), uIndoorMix);
+    }
+
+    // Clean painted sky bypass (zero ink outlines on clouds/sky dome!)
     if (rawD >= 0.9994) {
       float sl = lum(col);
-      col = clamp(mix(vec3(sl), col, 1.16), 0.0, 1.0);
+      col = clamp(mix(vec3(sl), col, 1.14), 0.0, 1.0);
       vec2 vigSky = vUv - 0.5;
-      col *= clamp(1.0 - dot(vigSky, vigSky) * mix(0.18, 0.28, uDuskMix), 0.82, 1.0);
+      col *= clamp(1.0 - dot(vigSky, vigSky) * mix(0.16, 0.26, uDuskMix), 0.84, 1.0);
       gl_FragColor = vec4(linearToSrgb(col), 1.0);
       return;
     }
 
-    // 2. Texture-preserving soft-stepped cel luminance bands (protects bright indoor skin & packaging)
+    // 2. Texture-preserving soft painterly tone shaping
     float lOrig = max(lum(col), 0.001);
-    float lCel = mix(lOrig, celBand(lOrig), 0.54);
-    float ratio = clamp(lCel / lOrig, 0.55, 1.22);
+    float blendAmt = mix(0.32, 0.18, uIndoorMix);
+    float lCel = mix(lOrig, softAnimeRamp(lOrig), blendAmt);
+    float ratio = clamp(lCel / lOrig, 0.72, 1.14);
     vec3 celCol = col * ratio;
 
-    // 3. Cool-shadow / warm-highlight anime split-tone
-    vec3 shadowTint = mix(vec3(0.84, 0.92, 1.08), vec3(0.82, 0.84, 1.14), uDuskMix);
-    vec3 litTint = mix(vec3(1.03, 1.00, 0.95), vec3(1.10, 0.95, 0.86), uDuskMix);
-    celCol *= mix(shadowTint, litTint, smoothstep(0.18, 0.72, lCel));
+    // 3. Warm/cool anime split-tone (subtle indoors so ochre plaster stays earthy, never mustard!)
+    vec3 shOut = mix(vec3(0.84, 0.90, 1.06), vec3(0.82, 0.84, 1.12), uDuskMix);
+    vec3 shIn  = mix(vec3(0.90, 0.92, 1.02), vec3(0.88, 0.88, 1.04), uDuskMix);
+    vec3 shadowTint = mix(shOut, shIn, uIndoorMix);
+    vec3 litTint = mix(vec3(1.04, 1.00, 0.94), vec3(1.09, 0.95, 0.86), uDuskMix);
+    celCol *= mix(shadowTint, litTint, smoothstep(0.16, 0.74, lCel));
 
-    // Anime vibrancy poise
+    // Restrained anime saturation (avoids neon plastic walls & packaging)
     float cLum = lum(celCol);
-    celCol = clamp(mix(vec3(cLum), celCol, mix(1.14, 1.10, uRainMix)), 0.0, 1.0);
+    float sat = mix(mix(1.12, 1.08, uRainMix), 1.04, uIndoorMix);
+    celCol = clamp(mix(vec3(cLum), celCol, sat), 0.0, 1.0);
 
-    // 4. Subtle coastal aerial perspective mist (separates hills cleanly like painted anime backgrounds)
-    float haze = 1.0 - exp(-max(0.0, viewZ - 36.0) * mix(0.0032, 0.0052, uRainMix));
-    celCol = mix(celCol, uMistColor, clamp(haze * mix(0.42, 0.56, uDuskMix), 0.0, 0.55));
+    // 4. Outdoor aerial perspective mist (disabled indoors so shelves stay crisp!)
+    if (uIndoorMix < 0.99) {
+      float haze = 1.0 - exp(-max(0.0, viewZ - 36.0) * mix(0.0032, 0.0052, uRainMix));
+      celCol = mix(celCol, uMistColor, clamp(haze * mix(0.42, 0.56, uDuskMix), 0.0, 0.55) * (1.0 - uIndoorMix));
+    }
 
-    // 5. Crisp distance-faded Depth + gentle Luma ink outlines
-    vec2 stepUv = uTexelSize * 1.15;
+    // 5. Silhouette-only depth outlines + lightweight 4-tap depth-concavity micro-AO
+    vec2 stepUv = uTexelSize * 1.10;
     float dN = linearizeDepth(texture2D(tDepth, clamp(vUv + vec2(0.0, stepUv.y), 0.0, 1.0)).r);
     float dS = linearizeDepth(texture2D(tDepth, clamp(vUv - vec2(0.0, stepUv.y), 0.0, 1.0)).r);
     float dE = linearizeDepth(texture2D(tDepth, clamp(vUv + vec2(stepUv.x, 0.0), 0.0, 1.0)).r);
     float dW = linearizeDepth(texture2D(tDepth, clamp(vUv - vec2(stepUv.x, 0.0), 0.0, 1.0)).r);
-    float depthGrad = (abs(dN - dS) + abs(dE - dW)) / max(1.0, viewZ);
-    float depthEdge = smoothstep(0.06, 0.16, depthGrad);
 
-    // Low-weight luma crease edge so signage text stays crisp & un-muddy
-    float lN = lum(acesFilm(texture2D(tColor, clamp(vUv + vec2(0.0, stepUv.y), 0.0, 1.0)).rgb));
-    float lS = lum(acesFilm(texture2D(tColor, clamp(vUv - vec2(0.0, stepUv.y), 0.0, 1.0)).rgb));
-    float lE = lum(acesFilm(texture2D(tColor, clamp(vUv + vec2(stepUv.x, 0.0), 0.0, 1.0)).rgb));
-    float lW = lum(acesFilm(texture2D(tColor, clamp(vUv - vec2(stepUv.x, 0.0), 0.0, 1.0)).rgb));
-    float lumaEdge = smoothstep(0.28, 0.52, abs(lN - lS) + abs(lE - lW)) * 0.24;
+    // Cheap 4-tap painted crease/corner AO (replaces heavy N8AO in fast Cel mode!)
+    float aoStep = max(1.0, viewZ * 0.045);
+    float avgD = 0.25 * (dN + dS + dE + dW);
+    float concavity = clamp((viewZ - avgD) / aoStep, 0.0, 1.0);
+    float microAO = mix(1.0, clamp(1.0 - concavity * 0.24, 0.76, 1.0), 0.75);
+    celCol *= microAO;
+
+    float depthGrad = (abs(dN - dS) + abs(dE - dW)) / max(1.0, viewZ);
+    float depthEdge = smoothstep(0.08, 0.20, depthGrad);
+
+    // Zero noisy luma edge indoors so faces, eyes, hair & Japanese product labels stay razor-clean!
+    float lumaWeight = mix(0.08, 0.0, uIndoorMix);
+    float lumaEdge = 0.0;
+    if (lumaWeight > 0.001) {
+      float lN = lum(acesFilm(texture2D(tColor, clamp(vUv + vec2(0.0, stepUv.y), 0.0, 1.0)).rgb));
+      float lS = lum(acesFilm(texture2D(tColor, clamp(vUv - vec2(0.0, stepUv.y), 0.0, 1.0)).rgb));
+      float lE = lum(acesFilm(texture2D(tColor, clamp(vUv + vec2(stepUv.x, 0.0), 0.0, 1.0)).rgb));
+      float lW = lum(acesFilm(texture2D(tColor, clamp(vUv - vec2(stepUv.x, 0.0), 0.0, 1.0)).rgb));
+      lumaEdge = smoothstep(0.32, 0.56, abs(lN - lS) + abs(lE - lW)) * lumaWeight;
+    }
 
     float distFade = 1.0 - smoothstep(18.0, 44.0, viewZ);
     float edge = clamp(max(depthEdge, lumaEdge) * distFade, 0.0, 1.0);
-    vec3 inkCol = mix(vec3(0.098, 0.129, 0.188), vec3(0.078, 0.082, 0.149), uDuskMix);
-    celCol = mix(celCol, inkCol, edge * 0.72);
+    float edgeStrength = mix(0.56, 0.30, uIndoorMix);
+    vec3 inkCol = mix(vec3(0.11, 0.13, 0.18), vec3(0.09, 0.09, 0.14), uDuskMix);
+    celCol = mix(celCol, inkCol, edge * edgeStrength);
 
     // Soft cinema vignette
     vec2 vig = vUv - 0.5;
-    celCol *= clamp(1.0 - dot(vig, vig) * mix(0.22, 0.34, uDuskMix), 0.80, 1.0);
+    celCol *= clamp(1.0 - dot(vig, vig) * mix(0.20, 0.30, uDuskMix), 0.82, 1.0);
 
     gl_FragColor = vec4(linearToSrgb(celCol), 1.0);
   }
@@ -228,6 +254,7 @@ export class CinemaPostFX {
           uFar: { value: this.camera.far },
           uDuskMix: { value: this.isDusk ? 1.0 : 0.0 },
           uRainMix: { value: this.isRaining ? 1.0 : 0.0 },
+          uIndoorMix: { value: this.isIndoor ? 1.0 : 0.0 },
           uMistColor: { value: new THREE.Color(0x9cb4c8) },
         },
       });
@@ -272,9 +299,9 @@ export class CinemaPostFX {
       this.n8aoPass.configuration.distanceFalloff = 0.85;
       this.n8aoPass.configuration.intensity = isHigh ? 1.95 : 1.80;
       this.n8aoPass.configuration.halfRes = true;
-      this.n8aoPass.configuration.aoSamples = isHigh ? 8 : 6;
-      this.n8aoPass.configuration.denoiseSamples = 4;
-      this.n8aoPass.configuration.denoiseRadius = 10;
+      this.n8aoPass.configuration.aoSamples = isHigh ? 6 : 6;
+      this.n8aoPass.configuration.denoiseSamples = isHigh ? 3 : 3;
+      this.n8aoPass.configuration.denoiseRadius = isHigh ? 8 : 8;
       this.n8aoPass.configuration.color = new THREE.Color(0x16202a);
       this.n8aoPass.configuration.depthAwareUpsampling = true;
       this.composer.addPass(this.n8aoPass);
@@ -287,7 +314,7 @@ export class CinemaPostFX {
           maxDensity: 0.11,
           distanceAttenuation: 3.4,
           color: new THREE.Color(0xfff0d4),
-          raymarchSteps: 28,
+          raymarchSteps: 20,
           blur: true,
           gammaCorrection: false,
           resolutionScale: 0.35,
@@ -356,6 +383,9 @@ export class CinemaPostFX {
 
   setIndoorState(insideSchool, insideShop) {
     this.isIndoor = Boolean(insideSchool || insideShop);
+    if (this.celMat?.uniforms?.uIndoorMix) {
+      this.celMat.uniforms.uIndoorMix.value = this.isIndoor ? 1.0 : 0.0;
+    }
     if (this.godraysPass) {
       this.godraysPass.enabled = this.tier === 'high' && !this.isIndoor && !this.isRaining;
     }
@@ -400,7 +430,7 @@ export class CinemaPostFX {
         maxDensity: this.isDusk ? 0.14 : 0.11,
         distanceAttenuation: this.isDusk ? 3.2 : 3.4,
         color: new THREE.Color(this.isDusk ? 0xffb878 : 0xfff0d4),
-        raymarchSteps: 28,
+        raymarchSteps: 20,
         blur: true,
         gammaCorrection: false,
         resolutionScale: 0.35,
