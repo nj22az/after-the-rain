@@ -1,18 +1,19 @@
 {
   "name": "After the Rain — Coastal Island",
   "engine": "Three.js r179 (WebGL 2, progressive GLB + Meshopt + WebP + HDRI IBL)",
-  "sourceRevision": "R11b-Shop-Realism (Minato Shōten 4-pass realism + polish, realistic Q Cel, 408 meniscus bottles)",
-  "builtAt": "2026-12-31T20:09:00+01:00",
-  "approvedBy": "Nils Johansson (\"Word\", 2026-12-31T20:07:45+01:00)",
-  "candidatePath": "/Volumes/Development/Projects/AfterTheRain/Work/R11-Shop-Realism/app/",
-  "runRecord": "/Volumes/Development/Projects/AfterTheRain/Work/R11-Shop-Realism/R11_RUN_RECORD.md",
-  "newAssetsBytes": 571225,
-  "startupTransferMB": 24.86,
-  "totalPayloadMB": 85.57,
+  "sourceRevision": "Island dialogue and delivery (374077a481c251b7d291d0270b8a753597613d9b)",
+  "builtAt": "2027-01-01T06:36:25Z",
+  "approvedBy": "Nils Johansson (website publication, 1 January 2027)",
+  "candidatePath": "https://github.com/nj22az/after-the-rain/tree/374077a481c251b7d291d0270b8a753597613d9b",
+  "runRecord": "HANDOVER.md",
+  "newAssetsBytes": 440040,
+  "previousCommit": "250345c0bf371668e3a92d71b70f3e65099d038b",
+  "startupTransferMB": null,
+  "totalPayloadMB": null,
   "audits": {
-    "technical": "PASS WITH MINOR NOTES (0 page/console/HTTP errors, 4 point lights, 408 bottles, 152,443 PET tris stripped, Shop High 59.9 / Cel 60.2, Street High 38.5 / Cel 60.1, Chrome 390x844 touch 59.9 FPS)",
-    "beforeAfterVisual": "PASS WITH MINOR NOTES (11 matched pairs verified vs R10)",
-    "interactionMobile": "PASS WITH MINOR NOTES (16/16 checks passed, Chrome 390x844 touch emulation; physical iPhone/iOS Safari NOT tested)"
+    "technical": "PASS. Script syntax, five locked models and six dialogue MP3s checked.",
+    "beforeAfterVisual": "PASS. Matched shop and quay screenshots against R11b.",
+    "interactionMobile": "PASS WITH MINOR NOTES. Voice switch, fallback, re-entry and touch delivery passed. A tablet joystick edge can show behind dialogue. Physical iOS Safari untested."
   },
   "lockedGlbs": {
     "shop_interior.glb": { "bytes": 13929492, "sha256": "5b1e2f920805e31ea8457bf9651d170d2a1d48cd04533075e0ffd489d8438bfb" },
@@ -51,6 +52,6 @@
   "archivedUnityWebGLTag": "v2-unity-webgl-pass14",
   "archivedThreeJsBranch": "archive/threejs-demo",
   "archivedThreeJsTag": "v1-threejs-demo-retired",
-  "liveUrl": "https://nj22az.github.io/after-the-rain/?fresh=20261231r11b",
-  "liveUrlCel": "https://nj22az.github.io/after-the-rain/?quality=cel&fresh=20261231r11b"
+  "liveUrl": "https://nj22az.github.io/after-the-rain/?fresh=374077a",
+  "liveUrlCel": "https://nj22az.github.io/after-the-rain/?quality=cel&fresh=374077a"
 }
