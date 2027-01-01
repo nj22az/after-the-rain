@@ -9,7 +9,7 @@ import { loadNatureAndProps } from './world-nature.js';
 import { MarineElectricalSchool, SCHOOL_WORLD_POS } from './world-school.js';
 import { buildJapaneseStreetCraft } from './world-street-props.js';
 import { buildCoastalJapaneseLife, dressMinatoShotenExterior } from './world-japanese-life.js';
-import { loadRutaActor, loadThuanGltf, placeThuanActor } from './actors.js';
+import { loadMaggieActor, loadThuanGltf, placeThuanActor } from './actors.js';
 import { AtmosphereSystem } from './atmosphere.js';
 import { CinemaPostFX } from './postfx.js';
 import { PlayerController } from './player.js';
@@ -137,7 +137,7 @@ const loadTimings = {
   shopExteriorMs: null,
   playableMs: null,
   natureMs: null,
-  rutaMs: null,
+  maggieMs: null,
   chisumMs: null,
   shopInteriorMs: null,
   loadDoneMs: null,
@@ -231,7 +231,7 @@ const OCCLUDED_TOWN_NAMES = [
   'Minato_Shoten_Hero',
   'R_WASH_CoinLaundry',
   'Thuan_Hero_Actor',
-  'Ruta_Hero_Actor',
+  'Maggie_Hero_Actor',
   'Chisum_Vessel_OuterCove',
   'Arrival_Coastal_Boat',
   'Doraemon_Akichi_EmptyLot',
@@ -267,27 +267,47 @@ function showSubtitle(text, seconds = 3.2) {
   subTimeout = setTimeout(() => subEl.classList.remove('show'), seconds * 1000);
 }
 
-let voiceEnabled = false;
-function speakWithBrowserTTS(text) {
-  if (!voiceEnabled || typeof window === 'undefined' || !('speechSynthesis' in window)) return;
-  try {
-    window.speechSynthesis.cancel();
-    const clean = String(text || '').replace(/^[^:]{1,20}:\s*/, '').replace(/["“”]/g, '').trim();
-    if (!clean) return;
-    const u = new SpeechSynthesisUtterance(clean);
-    u.lang = 'en-GB';
-    u.rate = 0.98;
-    u.pitch = activeDialogueActor?.name === 'Thuan' ? 1.12 : 1.02;
-    window.speechSynthesis.speak(u);
-  } catch (_) {}
+// Dialogue uses the same cast on every device. Load only the chosen line,
+// after a gesture, and keep the text available even if playback fails.
+let voiceEnabled = true;
+try { voiceEnabled = localStorage.getItem('rain-voice') !== 'off'; } catch {}
+let currentVoice = null;
+
+function stopVoice() {
+  currentVoice?.pause();
+  currentVoice = null;
 }
-function stopBrowserTTS() {
-  try { window.speechSynthesis?.cancel(); } catch (_) {}
+
+function playLine(actor, text, mood, clip) {
+  stopVoice();
+  document.getElementById('voice-status').textContent = '';
+  actor.stopSpeaking();
+  if (!voiceEnabled) {
+    actor.speak(text, mood);
+    return;
+  }
+  const voice = new Audio('./assets/audio/dialogue/' + clip + '.mp3');
+  currentVoice = voice;
+  voice.onplaying = () => {
+    voice.onplaying = null;
+    if (currentVoice === voice) actor.speak(text, mood, voice.duration);
+  };
+  voice.onended = () => {
+    if (currentVoice !== voice) return;
+    currentVoice = null;
+    actor.stopSpeaking();
+  };
+  voice.play().catch(() => {
+    if (currentVoice !== voice) return;
+    currentVoice = null;
+    actor.speak(text, mood);
+    document.getElementById('voice-status').textContent = 'Voice unavailable. Dialogue is still shown.';
+  });
 }
 
 function closeDialogue() {
   dlgEl.classList.remove('open');
-  stopBrowserTTS();
+  stopVoice();
   if (activeDialogueActor) {
     activeDialogueActor.stopSpeaking();
     activeDialogueActor.setTalking(false);
@@ -296,7 +316,13 @@ function closeDialogue() {
   if (player) player.frozen = false;
 }
 
+// A short counter-to-quay errand, shared by the two existing conversations.
+// No new save slot or inventory. A fresh visit starts a new delivery.
+let delivery = 'waiting';
+const deliveryNote = document.getElementById('delivery-note');
+
 function openDialogue(it) {
+  if (activeDialogueActor) return;
   if (it.kind === 'vending') {
     audio.playOne('vending_dispense', 0.28);
     const pick = it.items[Math.floor(Math.random() * it.items.length)];
@@ -318,10 +344,15 @@ function openDialogue(it) {
     activeDialogueActor.setTalking(true);
     if (player) player.frozen = true;
     dlgSpeaker.textContent = it.speaker;
-    const firstLine = it.dialogueLines[0];
-    dlgText.textContent = firstLine;
-    activeDialogueActor.speak(firstLine, atmosphere?.isRaining ? 'rain' : 'warm');
-    speakWithBrowserTTS(firstLine);
+    let lineIndex = 0;
+    const lines = [it.dialogueLines[0], it.choice1Reply, it.choice2Reply];
+    const moods = [atmosphere?.isRaining ? 'rain' : 'warm', 'curious', 'warm'];
+    const say = (index) => {
+      lineIndex = index;
+      dlgText.textContent = lines[index];
+      playLine(it.actor, lines[index], moods[index], it.voiceClips[index]);
+    };
+    say(0);
     dlgActions.innerHTML = '';
     const mkBtn = (label, onClick) => {
       const b = document.createElement('button');
@@ -330,27 +361,38 @@ function openDialogue(it) {
       b.onclick = onClick;
       return b;
     };
-    dlgActions.appendChild(mkBtn(it.choice1Prompt, () => {
-      audio.playOne('dialogue_blip', 0.2);
-      dlgText.textContent = it.choice1Reply;
-      activeDialogueActor?.speak(it.choice1Reply, 'curious');
-      speakWithBrowserTTS(it.choice1Reply);
-    }));
-    dlgActions.appendChild(mkBtn(it.choice2Prompt, () => {
-      audio.playOne('dialogue_blip', 0.2);
-      dlgText.textContent = it.choice2Reply;
-      activeDialogueActor?.speak(it.choice2Reply, 'warm');
-      speakWithBrowserTTS(it.choice2Reply);
-    }));
-    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-      const vBtn = mkBtn(voiceEnabled ? 'Voice: On' : 'Voice: Off', () => {
-        voiceEnabled = !voiceEnabled;
-        vBtn.textContent = voiceEnabled ? 'Voice: On' : 'Voice: Off';
-        if (voiceEnabled) speakWithBrowserTTS(dlgText.textContent);
-        else stopBrowserTTS();
-      });
-      dlgActions.appendChild(vBtn);
+    for (const [index, prompt] of [it.choice1Prompt, it.choice2Prompt].entries()) {
+      dlgActions.appendChild(mkBtn(prompt, () => {
+        audio.playOne('dialogue_blip', 0.2);
+        say(index + 1);
+      }));
     }
+    const atShop = it.actor.name === 'Thuan';
+    if ((atShop && delivery === 'waiting') || (!atShop && delivery === 'carrying')) {
+      const offer = atShop ? 'Take Sakura Shōten buns to Maggie' : 'Give Maggie the warm buns';
+      const errandButton = mkBtn(offer, () => {
+        delivery = atShop ? 'carrying' : 'delivered';
+        deliveryNote.textContent = atShop ? 'Warm buns for Maggie · 4 Quay' : '';
+        errandButton.disabled = true;
+        errandButton.textContent = atShop ? 'Packed for Maggie · 4 Quay' : 'Delivered before the late boat!';
+        audio.playOne('door-chime', 0.18);
+      });
+      errandButton.classList.add('dlg-errand');
+      dlgActions.appendChild(errandButton);
+    }
+    const voiceButton = mkBtn('', () => {
+      voiceEnabled = !voiceEnabled;
+      try { localStorage.setItem('rain-voice', voiceEnabled ? 'on' : 'off'); } catch {}
+      updateVoiceButton();
+      if (voiceEnabled) say(lineIndex);
+      else stopVoice();
+    });
+    function updateVoiceButton() {
+      voiceButton.textContent = voiceEnabled ? 'Voice: On' : 'Voice: Off';
+      voiceButton.setAttribute('aria-pressed', String(voiceEnabled));
+    }
+    updateVoiceButton();
+    dlgActions.appendChild(voiceButton);
     dlgActions.appendChild(mkBtn(isTouchDevice ? 'Close' : 'Close (Esc)', closeDialogue));
     dlgEl.classList.add('open');
   }
@@ -505,6 +547,7 @@ async function boot() {
   player = new PlayerController(camera, canvas, colliders, interactables, {
     onUserInteract: () => audio.ensure(),
     onBeforeWarp: (idx) => {
+      if (activeDialogueActor) closeDialogue();
       if (idx === 0 && shop && !shop.interiorLoaded) {
         if (loadPill) loadPill.classList.remove('done');
         shop.ensureInteriorLoaded(() => loadThuanGltf(gltfLoader));
@@ -611,9 +654,9 @@ async function boot() {
     if (culledForSchool) applyIndoorOcclusionCulling(true);
   });
 
-  const rutaPromise = loadRutaActor(scene, gltfLoader, vendingFlash, interactables).then((ruta) => {
-    if (ruta) actors.push(ruta);
-    loadTimings.rutaMs = Math.round(performance.now());
+  const maggiePromise = loadMaggieActor(scene, gltfLoader, vendingFlash, interactables).then((maggie) => {
+    if (maggie) actors.push(maggie);
+    loadTimings.maggieMs = Math.round(performance.now());
     atmosphere.patchSceneMaterialsForCSM(scene);
     if (culledForSchool) applyIndoorOcclusionCulling(true);
   });
@@ -638,7 +681,7 @@ async function boot() {
   );
 
   // Wait quietly for Tier 1 background wave to complete
-  await Promise.all([naturePromise, rutaPromise, chisumPromise]);
+  await Promise.all([naturePromise, maggiePromise, chisumPromise]);
   atmosphere.applyMood(atmosphere.isDusk);
   loadDone = true;
   loadTimings.loadDoneMs = Math.round(performance.now());

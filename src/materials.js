@@ -442,7 +442,7 @@ export async function createMaterialLibrary(renderer) {
  *  - Preserve vertex colors where geometry provides COLOR_0
  */
 export function enhanceGltfMaterials(root, label = '', castShadow = false, receiveShadow = true) {
-  const isActor = /thuan|ruta/i.test(label);
+  const isActor = /thuan|maggie/i.test(label);
   root.traverse((obj) => {
     if (!obj.isMesh) return;
     obj.castShadow = castShadow;

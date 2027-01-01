@@ -4,11 +4,11 @@ import { enhanceGltfMaterials } from './materials.js';
 import { ActorLifeRig } from './actor-life.js';
 
 /**
- * Three.js port of LivingActorController.cs for Thuan r08 (Sue) and Ruta (Maggie):
+ * Three.js port of LivingActorController.cs for Thuan r08 (Sue) and Maggie:
  *  - Exact Box3 sole grounding (zero floating!)
  *  - AnimationMixer smoothly fading Idle / Walk / Talk clips
  *  - All 5 grounded daily-routine stations per actor
- *  - Rain reaction (Ruta hurries under dry Ferry Waiting Shelter!)
+ *  - Rain reaction (Maggie hurries under dry Ferry Waiting Shelter!)
  *  - Vending backlight flash + dispensing SFX hook
  *  - Live 2-axis damped spring-pendulum braid physics on Thuan's 10 plait bones (plait1..5.L/R)
  *  - ARKit eye blinking & close-range polite head/neck gaze tracking
@@ -114,6 +114,7 @@ export class LivingActor {
       prompt: options.prompt,
       speaker: options.speaker,
       dialogueLines: options.dialogueLines,
+      voiceClips: options.voiceClips,
       choice1Prompt: options.choice1Prompt,
       choice1Reply: options.choice1Reply,
       choice2Prompt: options.choice2Prompt,
@@ -142,8 +143,8 @@ export class LivingActor {
     }
   }
 
-  speak(text, mood = 'warm') {
-    this.life?.speak(text, mood);
+  speak(text, mood = 'warm', duration) {
+    this.life?.speak(text, mood, duration);
   }
 
   stopSpeaking() {
@@ -175,7 +176,7 @@ export class LivingActor {
     this.time += dt;
     dt = Math.min(dt, 0.05);
 
-    // Rain reaction: Ruta hurries under dry Ferry Waiting Shelter!
+    // Rain reaction: Maggie hurries under dry Ferry Waiting Shelter!
     if (isRaining && !this.wasRaining && this.opts.rainShelterStationIndex >= 0) {
       this.goToStation(this.opts.rainShelterStationIndex);
     }
@@ -347,12 +348,13 @@ export function placeThuanActor(scene, thuanG, floorY, nekoCenter, nekoFrontDir,
     counterGreetStationIndex: 4,
     rainShelterStationIndex: -1,
     prompt: 'Talk to Thuan',
+    voiceClips: ['thuan-hello', 'thuan-boat', 'thuan-shop'],
     speaker: 'Thuan  (みなと商店)',
     dialogueLines: [
       'The rain always lingers down here by the seawall after the morning ferry pulls out.',
       "Grab a cold drink from the machines by R-WASH if you're heading out to the empty lot.",
     ],
-    choice1Prompt: 'Did Ruta say anything about the late boat?',
+    choice1Prompt: 'Did Maggie say anything about the late boat?',
     choice1Reply: 'Thuan: "She\'s waiting out by Berth 01. The tide looks calm enough — she\'ll want to talk before dusk."',
     choice2Prompt: 'Just browsing the shop for a moment.',
     choice2Reply: 'Thuan: "Take your time. Everything fresh came in on the early crate."',
@@ -368,14 +370,14 @@ export function placeThuanActor(scene, thuanG, floorY, nekoCenter, nekoFrontDir,
   return thuan;
 }
 
-export async function loadRutaActor(scene, gltfLoader, vendingFlash, interactables) {
-  const rutaG = await new Promise((resolve) => {
+export async function loadMaggieActor(scene, gltfLoader, vendingFlash, interactables) {
+  const maggieG = await new Promise((resolve) => {
     gltfLoader.load('./assets/models/ruta.glb', (g) => resolve(g), undefined, () => resolve(null));
   });
-  if (!rutaG) return null;
+  if (!maggieG) return null;
   const rStart = u2t(-2.1, 0.06, -11.4);
   const rFwd = u2t(0.45, 0, -0.89).normalize();
-  const ruta = new LivingActor('Ruta', rutaG, scene, {
+  const maggie = new LivingActor('Maggie', maggieG, scene, {
     startPos: rStart,
     lookRange: 2.8,
     walkSpeed: 1.05,
@@ -383,16 +385,17 @@ export async function loadRutaActor(scene, gltfLoader, vendingFlash, interactabl
     rainShelterStationIndex: 4,
     counterGreetStationIndex: -1,
     vendingFlash,
-    prompt: 'Talk to Ruta',
-    speaker: 'Ruta  (渡船場 • Berth 01)',
+    prompt: 'Talk to Maggie',
+    voiceClips: ['maggie-hello', 'maggie-road', 'maggie-lot'],
+    speaker: 'Maggie  (渡船場 • Berth 01)',
     dialogueLines: [
       'Minato-Maru is fueled and tied off. Strange how quiet the cove gets once the cicadas start.',
       'If the drizzle turns heavy, wait under the shelter or catch Thuan inside the shop.',
     ],
     choice1Prompt: 'Where does the coastal road up East go?',
-    choice1Reply: 'Ruta: "Straight along the headland motorway. Too dangerous on foot — stick to the harbour today."',
+    choice1Reply: 'Maggie: "Straight along the headland motorway. Too dangerous on foot — stick to the harbour today."',
     choice2Prompt: "Thanks, I'll take a look around town.",
-    choice2Reply: 'Ruta: "Try the Empty Lot past the brick warehouse when the dusk lamps come on."',
+    choice2Reply: 'Maggie: "Try the Empty Lot past the brick warehouse when the dusk lamps come on."',
     stations: [
       { name: 'Watch Boat', standPos: rStart.clone(), faceTarget: rStart.clone().addScaledVector(rFwd, 8), minDur: 8, maxDur: 14 },
       { name: 'Diesel Pump', standPos: u2t(-1.35, 0.06, -12.6), faceTarget: u2t(-0.35, 1.25, -12.6), minDur: 7, maxDur: 11 },
@@ -409,18 +412,18 @@ export async function loadRutaActor(scene, gltfLoader, vendingFlash, interactabl
       { name: 'Ferry Shelter', standPos: u2t(-4.05, 0.06, -13.8), faceTarget: u2t(2.0, 1.2, -15.5), minDur: 9, maxDur: 14 },
     ],
   });
-  interactables.push(ruta.interactable);
-  return ruta;
+  interactables.push(maggie.interactable);
+  return maggie;
 }
 
 export async function loadLivingActors(scene, gltfLoader, floorY, nekoCenter, nekoFrontDir, vendingGlowLight, interactables) {
-  const [thuanG, ruta] = await Promise.all([
+  const [thuanG, maggie] = await Promise.all([
     loadThuanGltf(gltfLoader),
-    loadRutaActor(scene, gltfLoader, vendingGlowLight, interactables),
+    loadMaggieActor(scene, gltfLoader, vendingGlowLight, interactables),
   ]);
   const out = [];
   const thuan = placeThuanActor(scene, thuanG, floorY, nekoCenter, nekoFrontDir, null, interactables);
   if (thuan) out.push(thuan);
-  if (ruta) out.push(ruta);
+  if (maggie) out.push(maggie);
   return out;
 }

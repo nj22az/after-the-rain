@@ -11,11 +11,19 @@ Live playable web & iOS build of **After the Rain**, featuring the rural Japanes
 
 - **`WASD` / Arrow Keys** — Walk (`Shift` to jog) · **Touch joystick** on mobile/iOS
 - **Click & drag** — Look around
-- **`E`** — Interact (**Talk to Thuan** / **Talk to Ruta**, open/close **Workshop oak door**, inspect **SIM24V Multimeter & TP1–TP6** de-energised demo points, buy drinks at vending machines, sit at relocated Empty Lot)
+- **`E`** — Interact (**Talk to Thuan** / **Talk to Maggie**, open/close **Workshop oak door**, inspect **SIM24V Multimeter & TP1–TP6** de-energised demo points, buy drinks at vending machines, sit at relocated Empty Lot)
 - **`L`** — Toggle **Overcast After-Rain ↔ Golden Coastal Dusk**
-- **`R`** — Toggle **Coastal Rain ↔ Clearing** (Ruta hurries under the Ferry Waiting Shelter!)
-- **`1`** Shop · **`2`** Main Street · **`3`** `R-WASH` Laundry · **`4`** Fisheries Co-op · **`5`** Arrival Boat Quay · **`6`** Empty Lot (`空き地`) · **`7`** Marine Electrical School
+- **`R`** — Toggle **Coastal Rain ↔ Clearing** (Maggie hurries under the Ferry Waiting Shelter!)
+- **`1`** Shop · **`2`** Main Street · **`3`** `R-WASH` Laundry · **`4`** Arrival Boat Quay · **`5`** Empty Lot (`空き地`) · **`6`** Marine Electrical School
 - **`H`** — Hide/show HUD
+
+## Sakura Shōten delivery
+
+Ask Thuan for the warm buns at the shop, then find Maggie by the quay and give them to her. The optional errand lasts for the current page visit and starts over on reload.
+
+## Dialogue
+
+Thuan works at Minato Shōten. Maggie waits near Berth 01. Each has three English voice clips in `assets/audio/dialogue/`, generated with Sound for the greeting and two answers in `src/actors.js`. Voice starts on with the first conversation. Switching it off keeps captions and remembers the preference locally. Switching it back on replays the current line. The original model filename `ruta.glb` stays unchanged to preserve the approved binary.
 
 ## Scope & Attribution
 

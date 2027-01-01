@@ -160,9 +160,35 @@ html, body {
   cursor: pointer;
   transition: background 0.15s ease;
 }
+.dlg-errand { color: #ffe4ab; border-color: #eab781; }
+.dlg-errand:disabled { cursor: default; }
+#voice-status:not(:empty) { font-size: 13px; margin-bottom: 10px; }
+#delivery-note {
+  top: max(12px, env(safe-area-inset-top));
+  right: max(12px, env(safe-area-inset-right));
+  padding: 10px 12px;
+  max-width: calc(100vw - 158px);
+  text-align: center;
+  background: #302519e8;
+  color: #ffe4ab;
+}
+#delivery-note:empty, body:has(.hud-bar.hidden) #delivery-note { display: none; }
+.dlg-btn[aria-pressed="true"] { border-color: #a9d8ff; }
+.island-guide {
+  top: max(12px, env(safe-area-inset-top));
+  left: max(12px, env(safe-area-inset-left));
+  padding: 12px 15px;
+  min-height: 44px;
+  background: rgba(18, 22, 28, .82);
+  text-decoration: none;
+  pointer-events: auto;
+}
+body:has(.hud-bar.hidden) .island-guide, body:has(#load-pill:not(.done)) .island-guide { display: none; }
+.glass-card { max-height: calc(100dvh - 120px); overflow-y: auto; touch-action: pan-y; }
 .dlg-btn:hover { background: rgba(255, 255, 255, 0.20); }
 
 .hud-bar {
+  width: max-content;
   position: fixed;
   bottom: max(12px, env(safe-area-inset-bottom));
   left: 50%;
@@ -234,4 +260,12 @@ html, body {
   .touch-joystick { bottom: 112px; left: 14px; width: 76px; height: 76px; }
   #interact-prompt { bottom: 142px; left: 57%; max-width: 64vw; font-size: 12px; padding: 10px 14px; }
   #subtitle-bar { bottom: 204px; left: 56%; max-width: 66vw; font-size: 11px; padding: 6px 10px; }
+}
+
+@media (min-width: 521px) and (max-width: 800px) {
+  .glass-card { bottom: 108px; }
+}
+@media (max-height: 420px) {
+  body:has(.glass-card.open) :is(.hud-bar, .touch-joystick, #interact-prompt) { display: none; }
+  .glass-card { bottom: 12px; max-height: calc(100dvh - 84px); }
 }

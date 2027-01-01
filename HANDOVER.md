@@ -1,3 +1,14 @@
+# Island dialogue and delivery · review candidate · 1 January 2027
+
+Local `development` branched from `main` at `250345c0bf371668e3a92d71b70f3e65099d038b`. This is a Cloud review copy. The Development drive was unavailable. The approval, release record and live URLs below apply to R11b only. No push, tag or release replacement.
+
+- Maggie now appears in all game prompts, dialogue and actor logic. Preserve the approved model path `ruta.glb`. The five locked GLBs still match the digests below.
+- Thuan and Maggie each have three English MP3s made with Sound, streamed on interaction. Voice defaults on. The local preference `rain-voice` survives reload. Captions, silent animation and a playback error message are available. The Office guide links to the two greeting MP3s.
+- At **1 Shop**, accept the Sakura Shōten buns from Thuan. At **4 Quay**, approach Maggie and give her the parcel. The optional errand resets on reload. The realistic cast stays in the game. Keep the older cartoon rigs for possible film production.
+- Independent technical, matched visual and interaction audits passed. Checked syntax, model integrity, MP3 decoding, matched shop and quay views, small screens and landscape, voice on/off, failed playback, re-entry, warps and a full delivery using touch controls in Chromium. A tablet joystick edge can be visible behind the dialogue. Physical Safari and iOS audio remain unverified.
+
+Review the voices on a real phone and get Nils's approval before publication. Promote the game and Office together so the guide and MP3s resolve. The Office handover in `docs/HANDOVER-AFTER-THE-RAIN-2027-01-01.md` records the related project revisions.
+
 # Handover — After the Rain (`R11b-Shop-Realism`, Three.js r179)
 
 - **Date:** 31 December 2026

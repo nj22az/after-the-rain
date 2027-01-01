@@ -174,7 +174,7 @@ export class ActorLifeRig {
     }
   }
 
-  speak(text, mood = 'warm') {
+  speak(text, mood = 'warm', duration) {
     if (mood && MOOD_PRESETS[mood]) this.mood = mood;
     const clean = String(text || '').replace(/^[^:]{1,20}:\s*/, '').replace(/["“”]/g, '').trim();
     this.visemeQueue.length = 0;
@@ -232,6 +232,15 @@ export class ActorLifeRig {
     }
 
     this.speechDuration = t + 0.18;
+    // Fit the existing mouth poses to the actual clip when audio is enabled.
+    if (Number.isFinite(duration) && duration > 0) {
+      const scale = duration / this.speechDuration;
+      for (const pose of this.visemeQueue) {
+        pose.t0 *= scale;
+        pose.t1 *= scale;
+      }
+      this.speechDuration = duration;
+    }
     this.speaking = this.visemeQueue.length > 0;
     // Slight anticipatory eyebrow lift on starting a line
     this.nodTimer = 0.38;
@@ -272,7 +281,7 @@ export class ActorLifeRig {
       this.mood = isRaining ? 'rain' : 'warm';
     } else if (isTalking) {
       this.mood = 'listening';
-    } else if (isRaining && this.name === 'Ruta') {
+    } else if (isRaining && this.name === 'Maggie') {
       this.mood = 'rain';
     } else if (playerPos && rootPos.distanceTo(playerPos) < lookRange) {
       this.mood = 'warm';
